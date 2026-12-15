@@ -26,6 +26,25 @@ DSH plugin — a compact, rotating A-share quote ticker with a hover panel (quot
 dsh-plugin, deepseek-harness, a-share, stock-ticker, eastmoney, intraday-chart, stock-market, finance, typescript-free, web-ui
 ```
 
+## Release 说明（v1.1.0）
+
+```markdown
+## A股实时行情 v1.1.0
+
+### 新增
+- 个股图表新增 **日K / 周K / 月K**（前复权）：蜡烛图 + MA5 / MA10 / MA20 均线 + 成交量柱
+- 日K 120 根、周K 100 根、月K 60 根；右侧圆整价格刻度、底部日期刻度
+- 展开时每 60 秒刷新一次，休市照常显示
+- Host 新增 `/api/stockTicker/history` 同源路由，客户端保留直连兜底
+
+### 上手指南
+- 悬停行情条 → 点任意个股 → 图表右上角切 `分时 / 1分 / 5分 / 日K / 周K / 月K`
+- 已安装 1.0.0 的用户：刷新页面即可（Host 路由需重启 DSH 后生效，期间走直连）
+
+### 兼容性
+DSH ≥ 0.2.2-rc.3（`engines.dsh`）
+```
+
 ## Release 说明（v1.0.0）
 
 ```markdown

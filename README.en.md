@@ -130,7 +130,7 @@ dsh-a-stock-ticker/
 node scripts/build-symbols.mjs
 
 # local test suite (ships a tiny React runtime; covers parsing, polling, rendering, row switching, charts)
-node test/harness.mjs      # 221 checks
+node test/harness.mjs      # 265 checks
 ```
 
 Editing `client.js` only needs a page refresh; editing `index.js` (the Host half) needs a DSH restart.

@@ -132,7 +132,7 @@ dsh-a-stock-ticker/
 node scripts/build-symbols.mjs
 
 # 本地测试（自带一个极简 React 运行时，覆盖解析/轮询/渲染/切换行/分时绘制）
-node test/harness.mjs      # 221 项
+node test/harness.mjs      # 265 项
 ```
 
 改完 `client.js` 只需刷新页面即可生效；改 `index.js`（Host 半侧）需要重启 DSH。
