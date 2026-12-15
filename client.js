@@ -41,6 +41,8 @@ window.__ModuleLoader__.load({
     const SECTOR_ROUTE = 'api/stockTicker/sectors';
     /** Same-origin Host route for the intraday candles. */
     const KLINE_ROUTE = 'api/stockTicker/kline';
+    /** Same-origin Host route for the daily / weekly / monthly history. */
+    const HISTORY_ROUTE = 'api/stockTicker/history';
     /** Public quote endpoint, used when the Host route is unavailable. */
     const UPSTREAM_ENDPOINT = 'https://push2.eastmoney.com/api/qt/ulist.np/get';
     /** Public board endpoint, used when the Host route is unavailable. */
@@ -49,8 +51,20 @@ window.__ModuleLoader__.load({
     const KLINE_ENDPOINT = 'https://push2his.eastmoney.com/api/qt/stock/kline/get';
     /** Intraday candle refresh while a chart is open, in milliseconds. */
     const KLINE_REFRESH_MS = 15000;
+    /** History refresh while a daily/weekly/monthly chart is open, in milliseconds. */
+    const HISTORY_REFRESH_MS = 60000;
     /** Bars requested: one session plus a little slack for the previous tail. */
     const KLINE_LIMIT = 300;
+    /**
+     * Daily/weekly/monthly plans: the upstream `klt` code (101/102/103) and how
+     * many bars to ask for. Forward-adjusted (`fqt=1`) prices, like the upstream
+     * trading apps show by default.
+     */
+    const HISTORY_PERIODS = {
+      day: { klt: '101', limit: 120 },
+      week: { klt: '102', limit: 100 },
+      month: { klt: '103', limit: 60 }
+    };
     /** Boards requested per direction (leaders and laggards). */
     const SECTOR_LIMIT = 10;
     /** Board refresh while the hover panel is open, in milliseconds. */
@@ -168,13 +182,18 @@ window.__ModuleLoader__.load({
       'preview.remove': '移除 {name}',
 
       'chart.title': '盘中走势',
+      'chart.klineTitle': 'K线 · 前复权',
       'chart.timeShare': '分时',
       'chart.oneMinute': '1分',
       'chart.fiveMinutes': '5分',
+      'chart.day': '日K',
+      'chart.week': '周K',
+      'chart.month': '月K',
       'chart.loading': '加载K线…',
       'chart.empty': '暂无K线数据（未开盘或停牌）',
+      'chart.historyEmpty': '暂无历史K线数据',
       'chart.error': 'K线获取失败',
-      'chart.hint': '点击行展开/收起盘中K线',
+      'chart.hint': '点击行展开/收起K线',
       'chart.latest': '至 {time}',
       'chart.flat': '全天 {price}（一字）',
       'chart.high': '高 {value}',
@@ -283,13 +302,18 @@ window.__ModuleLoader__.load({
       'preview.remove': 'Remove {name}',
 
       'chart.title': 'Intraday',
+      'chart.klineTitle': 'Candles · adjusted',
       'chart.timeShare': 'Time',
       'chart.oneMinute': '1m',
       'chart.fiveMinutes': '5m',
+      'chart.day': 'Day',
+      'chart.week': 'Week',
+      'chart.month': 'Month',
       'chart.loading': 'Loading candles…',
       'chart.empty': 'No intraday bars yet (closed or halted)',
+      'chart.historyEmpty': 'No historical bars',
       'chart.error': 'Candle request failed',
-      'chart.hint': 'Click a row to show or hide its intraday candles',
+      'chart.hint': 'Click a row to show or hide its candles',
       'chart.latest': 'to {time}',
       'chart.flat': 'flat at {price}',
       'chart.high': 'High {value}',
@@ -967,6 +991,136 @@ window.__ModuleLoader__.load({
     }
 
     /**
+     * Build the public URL for a daily, weekly or monthly series.
+     * @param secid - `1.600519` style id.
+     * @param period - `day`, `week` or `month`.
+     * @returns the upstream URL (forward adjusted, `fqt=1`).
+     */
+    function historyUrl(secid, period) {
+      const plan = HISTORY_PERIODS[period];
+      return KLINE_ENDPOINT
+        + '?secid=' + encodeURIComponent(secid)
+        + '&klt=' + plan.klt + '&fqt=1&lmt=' + plan.limit + '&end=20500101'
+        + '&fields1=f1,f2,f3,f4,f5,f6'
+        + '&fields2=f51,f52,f53,f54,f55,f56,f57';
+    }
+
+    /**
+     * Request one daily/weekly/monthly series.
+     *
+     * The Host route is asked first and the public endpoint is the fallback.
+     * The route path is separate from the intraday one on purpose: a Host half
+     * that predates this feature answers the old path with minute bars only, so
+     * a shared path would silently render the wrong series.
+     *
+     * @param secid - `1.600519` style id.
+     * @param period - `day`, `week` or `month`.
+     * @param signal - abort signal.
+     * @returns the upstream payload.
+     */
+    async function requestHistory(secid, period, signal) {
+      try {
+        const response = await fetch(
+          HISTORY_ROUTE + '?secid=' + encodeURIComponent(secid) + '&period=' + period + '&_=' + Date.now(),
+          {
+            signal: signal,
+            cache: 'no-store',
+            credentials: 'same-origin',
+            headers: { accept: 'application/json' }
+          }
+        );
+        if (response.ok) {
+          const body = await response.json();
+          if (body !== null && typeof body === 'object' && body.ok === true && body.payload !== undefined) {
+            return body.payload;
+          }
+        }
+      } catch (error) {
+        if (error !== null && typeof error === 'object' && error.name === 'AbortError') throw error;
+      }
+      const response = await fetch(historyUrl(secid, period) + '&_=' + Date.now(), {
+        signal: signal,
+        cache: 'no-store',
+        credentials: 'omit'
+      });
+      if (!response.ok) throw new Error('HTTP ' + response.status);
+      return await response.json();
+    }
+
+    /**
+     * Read a daily/weekly/monthly payload. Unlike the intraday feed every bar
+     * is kept: each one is a different session.
+     * @param payload - upstream JSON.
+     * @returns `{ bars }` in ascending time order.
+     */
+    function readHistory(payload) {
+      const data = payload !== null && typeof payload === 'object' ? payload.data : null;
+      const lines = data !== null && typeof data === 'object' && Array.isArray(data.klines)
+        ? data.klines
+        : [];
+      const bars = [];
+      for (const line of lines) {
+        const parts = String(line).split(',');
+        if (parts.length < 6) continue;
+        const date = parts[0].slice(0, 10);
+        const open = toNumber(parts[1]);
+        const close = toNumber(parts[2]);
+        const high = toNumber(parts[3]);
+        const low = toNumber(parts[4]);
+        if (open === null || close === null || high === null || low === null) continue;
+        const volume = toNumber(parts[5]);
+        const amount = toNumber(parts[6]);
+        bars.push({
+          date: date,
+          time: date,
+          open: open,
+          close: close,
+          high: high,
+          low: low,
+          volume: volume === null ? 0 : volume,
+          amount: amount === null ? 0 : amount
+        });
+      }
+      bars.sort((a, b) => a.date.localeCompare(b.date));
+      return { bars: bars };
+    }
+
+    /**
+     * Simple moving average of the closes.
+     * @param bars - bars in ascending order.
+     * @param length - window size.
+     * @returns one value per bar, `null` until the window is full.
+     */
+    function movingAverage(bars, length) {
+      const out = [];
+      let sum = 0;
+      for (let i = 0; i < bars.length; i += 1) {
+        sum += bars[i].close;
+        if (i >= length) sum -= bars[i - length].close;
+        out.push(i >= length - 1 ? sum / length : null);
+      }
+      return out;
+    }
+
+    /**
+     * Pick a round axis step near `rough`.
+     * @param rough - desired step size.
+     * @returns 1, 2, 2.5 or 5 times a power of ten.
+     */
+    function niceStep(rough) {
+      if (!(rough > 0)) return 1;
+      const magnitude = Math.pow(10, Math.floor(Math.log10(rough)));
+      const normalized = rough / magnitude;
+      let nice;
+      if (normalized <= 1) nice = 1;
+      else if (normalized <= 2) nice = 2;
+      else if (normalized <= 2.5) nice = 2.5;
+      else if (normalized <= 5) nice = 5;
+      else nice = 10;
+      return nice * magnitude;
+    }
+
+    /**
      * Slot of one clock time inside the 242-slot trading session.
      *
      * 09:30 is slot 0, 11:30 slot 120, 13:00 slot 121 and 15:00 slot 241, so the
@@ -1437,14 +1591,23 @@ window.__ModuleLoader__.load({
     }
 
     /**
-     * Load one security's intraday candles while its chart is open.
+     * Load one security's chart data while its chart is open.
+     *
+     * `kind` is `intraday` (1-minute bars of the latest session), or `day`,
+     * `week`, `month` for the candlestick history. Switching between 分时 and
+     * 1/5分 keeps `intraday` and does not refetch.
+     *
      * @param secid - `1.600519` style id, or null when no chart is open.
      * @param active - whether the panel is open.
-     * @returns `{ bars, prevClose, ts, error, loading }`.
+     * @param kind - `intraday` | `day` | `week` | `month`.
+     * @returns `{ key, mode, bars, prevClose, ts, error, loading }`.
      */
-    function useIntraday(secid, active) {
+    function useIntraday(secid, active, kind) {
+      const historyKind = kind === 'day' || kind === 'week' || kind === 'month';
+      const wanted = historyKind ? kind : 'intraday';
       const [chart, setChart] = useState(() => ({
         key: null,
+        mode: 'intraday',
         bars: [],
         prevClose: null,
         ts: 0,
@@ -1453,21 +1616,25 @@ window.__ModuleLoader__.load({
       }));
       useEffect(() => {
         if (!active || secid === null || secid === undefined) return undefined;
+        if (historyKind && HISTORY_PERIODS[kind] === undefined) return undefined;
         let cancelled = false;
         let timer = null;
         const controller = typeof AbortController === 'function' ? new AbortController() : null;
         const signal = controller === null ? undefined : controller.signal;
-        // Drop the previous security's bars so the chart never shows a stale name.
-        setChart({ key: secid, bars: [], prevClose: null, ts: 0, error: null, loading: true });
+        // Drop the previous security's bars so the chart never shows a stale series.
+        setChart({ key: secid, mode: wanted, bars: [], prevClose: null, ts: 0, error: null, loading: true });
         const run = async () => {
           try {
-            const payload = await requestIntraday(secid, signal);
+            const payload = historyKind
+              ? await requestHistory(secid, kind, signal)
+              : await requestIntraday(secid, signal);
             if (cancelled) return;
-            const parsed = readIntraday(payload);
+            const parsed = historyKind ? readHistory(payload) : readIntraday(payload);
             setChart({
               key: secid,
+              mode: wanted,
               bars: parsed.bars,
-              prevClose: parsed.prevClose,
+              prevClose: historyKind ? null : parsed.prevClose,
               ts: Date.now(),
               error: null,
               loading: false
@@ -1477,11 +1644,14 @@ window.__ModuleLoader__.load({
             if (error !== null && typeof error === 'object' && error.name === 'AbortError') return;
             setChart((previous) => Object.assign({}, previous, {
               key: secid,
+              mode: wanted,
               error: describeFailure(error),
               loading: false
             }));
           }
-          if (!cancelled) timer = setTimeout(() => { void run(); }, KLINE_REFRESH_MS);
+          if (!cancelled) {
+            timer = setTimeout(() => { void run(); }, historyKind ? HISTORY_REFRESH_MS : KLINE_REFRESH_MS);
+          }
         };
         void run();
         return () => {
@@ -1489,24 +1659,27 @@ window.__ModuleLoader__.load({
           if (controller !== null) controller.abort();
           if (timer !== null) clearTimeout(timer);
         };
-      }, [secid, active]);
+      }, [secid, active, wanted]);
       return chart;
     }
 
     /**
-     * Restrict a chart snapshot to the security it was fetched for.
+     * Restrict a chart snapshot to the security and series it was fetched for.
      *
-     * Switching rows must never keep drawing the previous security's bars: until
-     * the new request lands the view reports "loading" with no bars, so the chart
-     * under a row always belongs to that row.
+     * Switching rows or modes must never keep drawing another series: until the
+     * new request lands the view reports "loading" with no bars, so the chart
+     * under a row always belongs to that row and that period.
      *
      * @param chart - the snapshot returned by `useIntraday`.
      * @param secid - the security the currently open row asks for.
+     * @param kind - `intraday` | `day` | `week` | `month` (defaults to intraday).
      * @returns the snapshot to draw.
      */
-    function intradayViewFor(chart, secid) {
-      if (chart.key === secid) return chart;
-      return { key: secid, bars: [], prevClose: null, ts: 0, error: null, loading: true };
+    function intradayViewFor(chart, secid, kind) {
+      const wanted = kind === 'day' || kind === 'week' || kind === 'month' ? kind : 'intraday';
+      const actual = chart.mode === undefined ? 'intraday' : chart.mode;
+      if (chart.key === secid && actual === wanted) return chart;
+      return { key: secid, mode: wanted, bars: [], prevClose: null, ts: 0, error: null, loading: true };
     }
 
     /** @returns the locale translate function, or a key echo when absent. */
@@ -2080,6 +2253,149 @@ window.__ModuleLoader__.load({
     }
 
     /**
+     * Draw a daily/weekly/monthly candlestick chart: candles, MA5/MA10/MA20,
+     * a round price grid on the right and a volume pane.
+     * @param bars - ascending bars with `{ date, open, close, high, low, volume }`.
+     * @param period - `day` | `week` | `month`, used for the date labels.
+     * @returns the node.
+     */
+    function historySvg(bars, period) {
+      const width = 480;
+      const height = 200;
+      const padLeft = 4;
+      const padRight = 50;
+      const priceTop = 16;
+      const priceHeight = 112;
+      const volTop = 140;
+      const volHeight = 30;
+      const plotWidth = width - padLeft - padRight;
+
+      let low = Infinity;
+      let high = -Infinity;
+      let maxVolume = 0;
+      for (const bar of bars) {
+        low = Math.min(low, bar.low);
+        high = Math.max(high, bar.high);
+        maxVolume = Math.max(maxVolume, bar.volume);
+      }
+      if (!(high > low)) {
+        high += 1;
+        low -= 1;
+      }
+      const pad = (high - low) * 0.04;
+      low -= pad;
+      high += pad;
+      const step = niceStep((high - low) / 4);
+      low = Math.floor(low / step) * step;
+      high = Math.ceil(high / step) * step;
+      if (!(high > low)) high = low + step;
+      const span = high - low;
+
+      const slot = plotWidth / bars.length;
+      const bodyWidth = Math.max(1, Math.min(9, slot * 0.62));
+      const xOf = (index) => padLeft + slot * (index + 0.5);
+      const yOf = (price) => priceTop + ((high - price) / span) * priceHeight;
+      const decimals = high < 1 ? 3 : 2;
+
+      const children = [];
+      const gridCount = Math.round(span / step);
+      for (let i = 0; i <= gridCount; i += 1) {
+        const price = low + step * i;
+        const y = yOf(price);
+        children.push(h('line', {
+          key: 'grid' + i,
+          className: 'ast-ch-grid',
+          x1: padLeft,
+          x2: padLeft + plotWidth,
+          y1: y,
+          y2: y
+        }));
+        children.push(h('text', {
+          key: 'gridLabel' + i,
+          className: 'ast-ch-label',
+          x: padLeft + plotWidth + 4,
+          y: y + 3
+        }, price.toFixed(decimals)));
+      }
+
+      bars.forEach((bar, index) => {
+        const rising = bar.close >= bar.open;
+        const color = rising ? 'var(--ast-up)' : 'var(--ast-down)';
+        const x = xOf(index);
+        children.push(h('line', {
+          key: 'w' + index,
+          x1: x,
+          x2: x,
+          y1: yOf(bar.high),
+          y2: yOf(bar.low),
+          stroke: color,
+          strokeWidth: 1,
+          vectorEffect: 'non-scaling-stroke'
+        }));
+        const top = yOf(Math.max(bar.open, bar.close));
+        const bottom = yOf(Math.min(bar.open, bar.close));
+        children.push(h('rect', {
+          key: 'b' + index,
+          x: x - bodyWidth / 2,
+          y: top,
+          width: bodyWidth,
+          height: Math.max(1, bottom - top),
+          fill: color
+        }));
+        const vh = maxVolume === 0 ? 0 : (bar.volume / maxVolume) * volHeight;
+        children.push(h('rect', {
+          key: 'v' + index,
+          x: x - bodyWidth / 2,
+          y: volTop + volHeight - Math.max(0.6, vh),
+          width: bodyWidth,
+          height: Math.max(0.6, vh),
+          fill: color,
+          opacity: 0.5
+        }));
+      });
+
+      const addMa = (name, values) => {
+        const points = [];
+        for (let i = 0; i < bars.length; i += 1) {
+          if (values[i] === null) continue;
+          points.push(xOf(i).toFixed(2) + ',' + yOf(values[i]).toFixed(2));
+        }
+        if (points.length === 0) return;
+        children.push(h('polyline', {
+          key: name,
+          className: 'ast-ch-ma ast-ch-ma-' + name,
+          points: points.join(' ')
+        }));
+      };
+      addMa('ma5', movingAverage(bars, 5));
+      addMa('ma10', movingAverage(bars, 10));
+      addMa('ma20', movingAverage(bars, 20));
+
+      const labelOf = (date) => (period === 'day' ? date.slice(5) : date.slice(0, 7));
+      const tickIndexes = bars.length > 2
+        ? [0, Math.floor((bars.length - 1) / 2), bars.length - 1]
+        : bars.length === 2 ? [0, 1] : [0];
+      for (const index of tickIndexes) {
+        const anchor = index === 0 ? 'start' : index === bars.length - 1 ? 'end' : 'middle';
+        const x = index === 0 ? padLeft + 2 : index === bars.length - 1 ? padLeft + plotWidth - 2 : xOf(index);
+        children.push(h('text', {
+          key: 'date' + index,
+          className: 'ast-ch-label',
+          x: x,
+          y: height - 3,
+          textAnchor: anchor
+        }, labelOf(bars[index].date)));
+      }
+
+      return h('svg', {
+        className: 'ast-ch-svg',
+        viewBox: '0 0 ' + width + ' ' + height,
+        role: 'img',
+        'aria-label': labelOf(bars[0].date) + ' - ' + labelOf(bars[bars.length - 1].date)
+      }, children);
+    }
+
+    /**
      * The intraday chart block shown under an expanded stock row.
      * @param props - `{ chart, mode, onMode, t }`.
      * @returns the node.
@@ -2089,10 +2405,11 @@ window.__ModuleLoader__.load({
       const chart = props.chart;
       const mode = props.mode;
       const bars = chart.bars === undefined ? [] : chart.bars;
-      const points = timeShareSeries(bars);
-      const rows = bucketBars(bars, mode === '5' ? 5 : 1);
+      const isHistory = mode === 'day' || mode === 'week' || mode === 'month';
+      const points = isHistory ? [] : timeShareSeries(bars);
+      const rows = isHistory ? bars : bucketBars(bars, mode === '5' ? 5 : 1);
       let flatDay = false;
-      if (bars.length > 0) {
+      if (!isHistory && bars.length > 0) {
         let top = -Infinity;
         let bottom = Infinity;
         for (const bar of bars) {
@@ -2110,31 +2427,54 @@ window.__ModuleLoader__.load({
         onClick: () => props.onMode(value)
       }, label);
 
+      const tail = isHistory
+        ? (rows.length === 0 ? '' : rows[rows.length - 1].date.slice(5))
+        : (points.length === 0 ? '' : points[points.length - 1].time);
+
       const head = h('div', { className: 'ast-ch-head' },
-        h('span', { className: 'ast-ch-title' }, t('chart.title')),
+        h('span', { className: 'ast-ch-title' }, t(isHistory ? 'chart.klineTitle' : 'chart.title')),
         h('span', { className: 'ast-ch-seg' },
           modeButton('time', t('chart.timeShare')),
           modeButton('1', t('chart.oneMinute')),
-          modeButton('5', t('chart.fiveMinutes'))),
-        points.length === 0
+          modeButton('5', t('chart.fiveMinutes')),
+          modeButton('day', t('chart.day')),
+          modeButton('week', t('chart.week')),
+          modeButton('month', t('chart.month'))),
+        tail === ''
           ? null
-          : h('span', { className: 'ast-ch-latest' }, t('chart.latest', { time: points[points.length - 1].time })),
+          : h('span', { className: 'ast-ch-latest' }, t('chart.latest', { time: tail })),
         flatDay
           ? h('span', { className: 'ast-ch-flat' }, t('chart.flat', { price: bars[bars.length - 1].close.toFixed(2) }))
           : null);
+
+      let legend = null;
+      if (isHistory && bars.length > 0) {
+        const lastOf = (length) => {
+          const values = movingAverage(bars, length);
+          for (let i = values.length - 1; i >= 0; i -= 1) if (values[i] !== null) return values[i];
+          return null;
+        };
+        const fmtMa = (value) => (value === null ? '--' : value.toFixed(2));
+        legend = h('div', { className: 'ast-ch-legend' },
+          h('span', { className: 'ast-ch-ma5' }, 'MA5 ' + fmtMa(lastOf(5))),
+          h('span', { className: 'ast-ch-ma10' }, 'MA10 ' + fmtMa(lastOf(10))),
+          h('span', { className: 'ast-ch-ma20' }, 'MA20 ' + fmtMa(lastOf(20))));
+      }
 
       let body;
       if (bars.length === 0) {
         body = h('div', { className: 'ast-ch-empty' },
           chart.error !== null && chart.error !== undefined ? t('chart.error')
             : chart.loading ? t('chart.loading')
-              : t('chart.empty'));
+              : t(isHistory ? 'chart.historyEmpty' : 'chart.empty'));
+      } else if (isHistory) {
+        body = historySvg(bars, mode);
       } else if (mode === 'time') {
         body = timeShareSvg(points, chart.prevClose === undefined ? null : chart.prevClose);
       } else {
         body = candleSvg(rows, chart.prevClose === undefined ? null : chart.prevClose);
       }
-      return h('div', { className: 'ast-chart' }, head, body);
+      return h('div', { className: 'ast-chart' }, head, legend, body);
     }
 
     /**
@@ -2173,7 +2513,8 @@ window.__ModuleLoader__.load({
       // Candles load only for the one expanded row, and only while the panel is open.
       const chartTarget = chartKey === null ? null : parseTarget(chartKey);
       const chartSecid = chartTarget === null ? null : chartTarget.secid;
-      const chartState = intradayViewFor(useIntraday(chartSecid, paused), chartSecid);
+      const chartKind = chartMode === 'day' || chartMode === 'week' || chartMode === 'month' ? chartMode : 'intraday';
+      const chartState = intradayViewFor(useIntraday(chartSecid, paused, chartKind), chartSecid, chartKind);
 
       // A removed (or no longer listed) row must not leave an orphan chart open.
       useEffect(() => {
@@ -2713,6 +3054,15 @@ window.__ModuleLoader__.load({
 .ast-ch-mode[data-active="true"]{background:var(--dsw-alias-bg-layer-3);color:var(--dsw-alias-label-primary)}
 .ast-ch-latest{font-family:var(--ast-mono);font-size:9.5px}
 .ast-ch-flat{font-size:9.5px;color:var(--dsw-alias-label-tertiary);opacity:.9}
+/* Daily / weekly / monthly candles: MA legend and the three moving-average lines. */
+.ast-ch-legend{display:flex;gap:10px;padding:0 2px 3px;font-family:var(--ast-mono);font-size:9px;color:var(--dsw-alias-label-tertiary)}
+.ast-ch-ma5{color:#f0b429}
+.ast-ch-ma10{color:#5aa9e6}
+.ast-ch-ma20{color:#d17be0}
+.ast-ch-ma{fill:none;stroke-width:1;stroke-linejoin:round;stroke-linecap:round;vector-effect:non-scaling-stroke}
+.ast-ch-ma-ma5{stroke:#f0b429}
+.ast-ch-ma-ma10{stroke:#5aa9e6}
+.ast-ch-ma-ma20{stroke:#d17be0}
 .ast-ch-svg{display:block;width:100%;height:auto}
 .ast-ch-line{stroke:var(--dsw-alias-label-tertiary);stroke-width:1;stroke-dasharray:3 3;opacity:.5;fill:none}
 /* 分时图: faint percent grid, dashed previous-close baseline, price + average lines. */

@@ -25,7 +25,8 @@ const EXPOSE = 'return {\n      __test: {\n'
   + '        readSectors, requestSectors, sectorUrl, SectorColumn, sectorRow,\n'
   + '        searchSymbols, symbolTableOf, createPreviewStore, suggestionRow, venueLabel, useSymbolSearch,\n'
   + '        readIntraday, bucketBars, klineUrl, candleSvg, IntradayChart, panelRow, sessionSlot, timeShareSeries,\n'
-  + '        intradayViewFor, timeShareSvg\n'
+  + '        intradayViewFor, timeShareSvg,\n'
+  + '        historyUrl, requestHistory, readHistory, movingAverage, niceStep, historySvg\n'
   + '      },\n      inject: [\'slots\', \'locale\'],\n      apply: apply\n    };';
 
 if (!SOURCE.includes("return {\n      inject: ['slots', 'locale'],")) {
@@ -876,6 +877,98 @@ check('index grid uses the tight step, not the widest', indexText.includes('+2.5
 check('index grid never falls back to 20%', !indexText.includes('+20.00%') && !indexText.includes('-20.00%'), indexText.slice(0, 320));
 check('index price axis around prev close', indexText.includes('3667.06') && indexText.includes('3488.18'), indexText.slice(0, 320));
 
+console.log('\n[daily / weekly / monthly kline]');
+check('day url klt=101', internals.historyUrl('1.600519', 'day').includes('klt=101'));
+check('week url klt=102', internals.historyUrl('1.600519', 'week').includes('klt=102'));
+check('month url klt=103', internals.historyUrl('1.600519', 'month').includes('klt=103'));
+check('history is forward adjusted', internals.historyUrl('1.600519', 'day').includes('fqt=1'));
+check('day bar count', internals.historyUrl('1.600519', 'day').includes('lmt=120'));
+check('week bar count', internals.historyUrl('1.600519', 'week').includes('lmt=100'));
+check('month bar count', internals.historyUrl('1.600519', 'month').includes('lmt=60'));
+
+const HISTORY_PAYLOAD = {
+  rc: 0,
+  data: {
+    code: '600519', market: 1, name: '\u8d35\u5dde\u8305\u53f0',
+    klines: [
+      '2026-11-17,1520.00,1528.00,1530.00,1518.00,12000,18000000.00',
+      '2026-11-18,1530.00,1534.25,1558.73,1534.00,19458,3005723828.00',
+      '2026-11-19,1534.00,1540.00,1545.00,1528.00,15000,2300000000.00'
+    ]
+  }
+};
+const history = internals.readHistory(HISTORY_PAYLOAD);
+equal('history keeps every bar', history.bars.length, 3);
+equal('history date', history.bars[0].date, '2026-11-17');
+equal('history ohlc', [history.bars[0].open, history.bars[0].close, history.bars[0].high, history.bars[0].low],
+  [1520, 1528, 1530, 1518]);
+equal('history amount', history.bars[0].amount, 18000000);
+equal('history sorted ascending', history.bars.map((bar) => bar.date),
+  ['2026-11-17', '2026-11-18', '2026-11-19']);
+equal('history empty tolerated', internals.readHistory(null).bars.length, 0);
+equal('moving average window', internals.movingAverage(history.bars, 2), [null, (1528 + 1534.25) / 2, (1534.25 + 1540) / 2]);
+equal('nice step 1', internals.niceStep(1.3), 2);
+equal('nice step 2', internals.niceStep(2.3), 2.5);
+equal('nice step 3', internals.niceStep(3.1), 5);
+equal('nice step 4', internals.niceStep(7), 10);
+
+const longHistoryBars = [];
+for (let i = 0; i < 25; i += 1) {
+  const close = 1500 + i * 2;
+  longHistoryBars.push({
+    date: '2026-01-' + String(i + 1).padStart(2, '0'),
+    time: '2026-01-' + String(i + 1).padStart(2, '0'),
+    open: close - 1,
+    close: close,
+    high: close + 3,
+    low: close - 4,
+    volume: 1000 + i * 50,
+    amount: 0
+  });
+}
+const historyTree = renderComponent(internals.IntradayChart, {
+  chart: { bars: longHistoryBars, prevClose: null, loading: false, error: null },
+  mode: 'day', onMode: () => {}, t: ZN
+});
+const historyText = fake.collectText(historyTree);
+check('history title', historyText.includes('K\u7ebf \u00b7 \u524d\u590d\u6743'), historyText.slice(0, 160));
+check('history mode buttons', ['\u65e5K', '\u5468K', '\u6708K'].every((label) => historyText.includes(label)), historyText.slice(0, 200));
+check('history MA legend', historyText.includes('MA5') && historyText.includes('MA10') && historyText.includes('MA20'), historyText.slice(0, 260));
+check('history date labels', historyText.includes('01-01') && historyText.includes('01-25'), historyText.slice(-160));
+
+let histRects = 0;
+let histWicks = 0;
+let histPolylines = 0;
+const walkHistory = (node) => {
+  if (node === null || node === undefined) return;
+  if (node.tag === 'rect') histRects += 1;
+  if (node.tag === 'line' && node.props && node.props.stroke) histWicks += 1;
+  if (node.tag === 'polyline') histPolylines += 1;
+  if (node.children !== undefined) for (const child of node.children) walkHistory(child);
+};
+walkHistory(fake.findClass(historyTree, 'ast-ch-svg'));
+equal('history one body + one volume rect per bar', histRects, 50);
+equal('history one wick per bar', histWicks, 25);
+equal('history MA lines drawn where the window is full', histPolylines, 3);
+
+const historyEmptyTree = renderComponent(internals.IntradayChart, {
+  chart: { bars: [], prevClose: null, loading: false, error: null },
+  mode: 'month', onMode: () => {}, t: ZN
+});
+check('history empty state', fake.collectText(historyEmptyTree).includes('\u6682\u65e0\u5386\u53f2K\u7ebf\u6570\u636e'), fake.collectText(historyEmptyTree));
+
+check('view guard rejects a series of another period', (() => {
+  const intra = { key: '1.600519', mode: 'intraday', bars: [1], prevClose: 1, ts: 1, error: null, loading: false };
+  const view = internals.intradayViewFor(intra, '1.600519', 'day');
+  return view.bars.length === 0 && view.loading === true && view.mode === 'day';
+})());
+check('view guard accepts a matching period', (() => {
+  const daily = { key: '1.600519', mode: 'day', bars: [1], prevClose: null, ts: 1, error: null, loading: false };
+  return internals.intradayViewFor(daily, '1.600519', 'day') === daily;
+})());
+
+
+
 
 
 // A normal day keeps the previous-close reference line.
@@ -1199,14 +1292,64 @@ const klineFor = (secid) => {
   ] } };
 };
 
+/** Daily/weekly/monthly payloads keyed by secid and period. */
+const historyFor = (secid, period) => {
+  const base = secid === '1.600519' ? 1400 : 10;
+  const stepSize = secid === '1.600519' ? 5 : 0.1;
+  const count = period === 'month' ? 24 : 30;
+  const pad = (value) => String(value).padStart(2, '0');
+  const lines = [];
+  for (let i = 0; i < count; i += 1) {
+    let date;
+    if (period === 'month') {
+      date = (2024 + Math.floor(i / 12)) + '-' + pad((i % 12) + 1) + '-28';
+    } else {
+      const dateValue = new Date(Date.UTC(2026, 0, 5) + i * (period === 'week' ? 7 : 1) * 86400000);
+      date = dateValue.getUTCFullYear() + '-' + pad(dateValue.getUTCMonth() + 1) + '-' + pad(dateValue.getUTCDate());
+    }
+    const close = base + stepSize * i;
+    const open = close - stepSize * 0.5;
+    const high = close + stepSize * 0.8;
+    const low = open - stepSize * 0.6;
+    const volume = 1000 + i * 10;
+    lines.push([date, open.toFixed(2), close.toFixed(2), high.toFixed(2), low.toFixed(2), String(volume), String(volume * close * 100)].join(','));
+  }
+  return {
+    rc: 0,
+    data: {
+      code: secid === '1.600519' ? '600519' : '000001',
+      market: secid === '1.600519' ? 1 : 0,
+      name: secid === '1.600519' ? '贵州茅台' : '平安银行',
+      klines: lines
+    }
+  };
+};
+
 async function switchTest() {
   // Any request the real component makes is answered locally.
   fetchImpl = async (url) => {
     requests.push(url);
     const text = String(url);
+    if (text.includes('history')) {
+      const secidMatch = /secid=([^&]+)/.exec(text);
+      const periodMatch = /period=(\w+)/.exec(text);
+      const payload = historyFor(secidMatch === null ? '' : decodeURIComponent(secidMatch[1]), periodMatch === null ? 'day' : periodMatch[1]);
+      if (text.includes('stockTicker')) {
+        return { ok: true, status: 200, json: async () => ({ ok: true, payload }) };
+      }
+      return { ok: true, status: 200, json: async () => payload };
+    }
     if (text.includes('kline') || text.includes('push2his')) {
       const match = /secid=([^&]+)/.exec(text);
       const secid = match === null ? '' : decodeURIComponent(match[1]);
+      const kltMatch = /klt=(\d+)/.exec(text);
+      if (kltMatch !== null && kltMatch[1] !== '1') {
+        const payload = historyFor(secid, kltMatch[1] === '102' ? 'week' : kltMatch[1] === '103' ? 'month' : 'day');
+        if (text.includes('stockTicker')) {
+          return { ok: true, status: 200, json: async () => ({ ok: true, payload }) };
+        }
+        return { ok: true, status: 200, json: async () => payload };
+      }
       if (text.includes('stockTicker')) {
         return { ok: true, status: 200, json: async () => ({ ok: true, payload: klineFor(secid) }) };
       }
@@ -1250,6 +1393,28 @@ async function switchTest() {
   tree = await mini.settle(miniInternals.Ticker, props);
   let chartText = mini.textOf(mini.byClass(tree, 'ast-chart')[0]);
   check('first click renders the first stock axis', chartText.includes('1472.28'), chartText.slice(0, 200));
+
+  // Switch the chart period through the real buttons: day, week, month, back.
+  const clickMode = async (label) => {
+    const button = mini.byClass(tree, 'ast-ch-mode').find((node) => mini.textOf(node) === label);
+    check('mode button ' + label + ' exists', button !== undefined);
+    if (button === undefined) return;
+    requests.length = 0;
+    button.props.onClick();
+    tree = await mini.settle(miniInternals.Ticker, props);
+    chartText = mini.textOf(mini.byClass(tree, 'ast-chart')[0]);
+  };
+  await clickMode('日K');
+  check('day kline requested for the open stock', requests.some((url) => String(url).includes('history') && String(url).includes('secid=1.600519') && String(url).includes('period=day')), requests.slice(0, 3));
+  check('day kline rendered with MA legend', chartText.includes('K线 · 前复权') && chartText.includes('MA5'), chartText.slice(0, 180));
+  check('day kline active on the button', mini.byClass(tree, 'ast-ch-mode').find((node) => mini.textOf(node) === '日K').props['data-active'] === 'true');
+  await clickMode('周K');
+  check('week kline requested', requests.some((url) => String(url).includes('period=week')), requests.slice(0, 3));
+  check('week kline rendered', chartText.includes('K线 · 前复权') && chartText.includes('MA20'), chartText.slice(0, 200));
+  await clickMode('月K');
+  check('month kline requested', requests.some((url) => String(url).includes('period=month')), requests.slice(0, 3));
+  await clickMode('分时');
+  check('back to intraday keeps the first stock', chartText.includes('1472.28'), chartText.slice(0, 200));
 
   // The regression: clicking the other row in the panel must switch the chart.
   rowFor('\u5e73\u5b89\u94f6\u884c').props.onClick();

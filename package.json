@@ -1,6 +1,6 @@
 {
   "name": "dsh-a-stock-ticker",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "type": "module",
   "description": "Real-time A-share quote ticker for the DeepSeek Harness Web UI: a compact rotating quote pill, a hover panel with every quote and industry boards, and Tonghuashun-style intraday charts.",
   "license": "MIT",

@@ -26,6 +26,7 @@
   - Click any row to expand the session chart below it; click again to collapse, click another row to switch.
   - Symmetric percent grid **centred on the previous close** (0.5%–20% steps picked automatically), price labels on the left, percent labels on the right, a white price line, an orange VWAP line and a volume pane.
   - The time axis is fixed to 09:30–15:00, so the rest of the session stays blank; `1m / 5m` candlestick views are one click away.
+  - **Day / week / month K**: forward-adjusted candles with MA5 / MA10 / MA20 lines and a volume pane, round price grid on the right, date ticks along the bottom; 120 daily, 100 weekly and 60 monthly bars, refreshed every 60 s while open and available even when the market is closed.
 
 ![Intraday chart](docs/chart.png)
 

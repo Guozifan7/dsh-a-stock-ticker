@@ -24,6 +24,9 @@ const SECTOR_PATH = '/api/stockTicker/sectors';
 /** Exact Fetch route for the intraday candles. */
 const KLINE_PATH = '/api/stockTicker/kline';
 
+/** Exact Fetch route for the daily / weekly / monthly history. */
+const HISTORY_PATH = '/api/stockTicker/history';
+
 /** Public intraday candle endpoint (Eastmoney push2his). */
 const KLINE_UPSTREAM = 'https://push2his.eastmoney.com/api/qt/stock/kline/get';
 
@@ -33,6 +36,16 @@ const KLINE_FIELDS2 = 'f51,f52,f53,f54,f55,f56,f57';
 
 /** One day of 1-minute bars, which is all the panel chart draws. */
 const KLINE_LIMIT = 300;
+
+/**
+ * Daily/weekly/monthly plans: upstream `klt` code and how many bars to request.
+ * Forward-adjusted (`fqt=1`) prices.
+ */
+const HISTORY_PLANS = {
+  day: { klt: '101', limit: 120 },
+  week: { klt: '102', limit: 100 },
+  month: { klt: '103', limit: 60 },
+};
 
 /** Public quote endpoint (Eastmoney push2). */
 const UPSTREAM = 'https://push2.eastmoney.com/api/qt/ulist.np/get';
@@ -239,6 +252,36 @@ async function handleKline(request) {
 }
 
 /**
+ * Answer one daily / weekly / monthly history request.
+ * @param request - the admitted Fetch request.
+ * @returns the Fetch response carrying `{ ok, payload }` or `{ ok: false, error }`.
+ */
+async function handleHistory(request) {
+  let url;
+  try {
+    url = new URL(request.url);
+  } catch {
+    return jsonResponse(400, { ok: false, error: 'bad-request' });
+  }
+  const secid = url.searchParams.get('secid');
+  if (!isSecid(secid)) return jsonResponse(400, { ok: false, error: 'bad-secid' });
+  const period = url.searchParams.get('period');
+  const plan = Object.prototype.hasOwnProperty.call(HISTORY_PLANS, period) ? HISTORY_PLANS[period] : undefined;
+  if (plan === undefined) return jsonResponse(400, { ok: false, error: 'bad-period' });
+
+  const target = KLINE_UPSTREAM
+    + '?secid=' + encodeURIComponent(secid)
+    + '&klt=' + plan.klt + '&fqt=1&lmt=' + plan.limit + '&end=20500101'
+    + '&fields1=' + KLINE_FIELDS1
+    + '&fields2=' + KLINE_FIELDS2;
+
+  const result = await fetchUpstream(target);
+  return result.ok
+    ? jsonResponse(200, { ok: true, payload: result.payload })
+    : jsonResponse(result.status, result.body);
+}
+
+/**
  * Mount every route for as long as this plugin is active.
  * @param ctx - owning Host plugin context.
  */
@@ -263,4 +306,11 @@ export function apply(ctx) {
     requestBody: 'buffered',
     fetch: (request) => handleKline(request),
   }), 'a-stock-ticker: kline route');
+
+  ctx.effect(() => ctx.connection.fetch.register({
+    path: HISTORY_PATH,
+    methods: ['GET'],
+    requestBody: 'buffered',
+    fetch: (request) => handleHistory(request),
+  }), 'a-stock-ticker: history route');
 }
