@@ -39,7 +39,8 @@ dsh-plugin, deepseek-harness, a-share, stock-ticker, eastmoney, intraday-chart, 
 
 ### 上手指南
 - 悬停行情条 → 点任意个股 → 图表右上角切 `分时 / 1分 / 5分 / 日K / 周K / 月K`
-- 已安装 1.0.0 的用户：刷新页面即可（Host 路由需重启 DSH 后生效，期间走直连）
+- 已安装 1.0.0 的用户：只刷新页面不会装上 1.1.0，也看不到新增的日K / 周K / 月K。请先在原配置（profile）里安装或更新到 1.1.0：打开「插件 → 发现」→ 本插件 → 在「版本」里对 `1.1.0` 点「更新」（未安装则点「安装」）；确认已安装版本为 1.1.0（「插件 → 已安装」→ 本插件 →「当前版本」）后，按需重启 DSH Host，再刷新页面
+- Host 新增的 `/api/stockTicker/history` 路由需重启 DSH Host 后生效，重启前客户端走直连兜底
 
 ### 兼容性
 DSH ≥ 0.2.2-rc.3（`engines.dsh`）
