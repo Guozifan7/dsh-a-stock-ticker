@@ -1,5 +1,5 @@
 /**
- * Host half of the A-share ticker bundle.
+ * Host half of the A-share / overseas-index ticker bundle.
  *
  * It owns exactly one operation the browser half cannot rely on: reading the
  * public Eastmoney endpoints from the Host process. The routes are registered on
@@ -91,14 +91,16 @@ function jsonResponse(status, payload) {
 /**
  * Validate one requested security id.
  *
- * Only the market prefix and a six digit code are accepted, so the value that
- * reaches the upstream URL is always one of the two shapes the endpoint uses.
+ * Only the A-share shape (`0`/`1` plus six digits) and the global-index shape
+ * (`100` plus an alphanumeric ticker) are accepted, so the value that reaches
+ * the upstream URL is always one of the shapes the endpoint uses.
  *
  * @param value - raw `secids` member, e.g. `1.600519`.
  * @returns whether the value may be forwarded.
  */
 function isSecid(value) {
-  return typeof value === 'string' && /^[01]\.\d{6}$/.test(value);
+  return typeof value === 'string'
+    && (/^[01]\.\d{6}$/.test(value) || /^100\.[A-Za-z0-9]{1,12}$/.test(value));
 }
 
 /**

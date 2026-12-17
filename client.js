@@ -89,13 +89,54 @@ window.__ModuleLoader__.load({
     /** First-run codes: four liquid names, so a fresh install is not empty. */
     const DEFAULT_CODES = ['sh600519', 'sz000001', 'sz300750', 'sh601398'];
 
+    /**
+     * Curated overseas indices served from Eastmoney's global-index market
+     * (`market 100`). Each one gets a short venue prefix for search chips and a
+     * canonical key such as `usDJIA`; `secid` is the id the upstream expects.
+     */
+    const OVERSEAS_INDICES = [
+      { prefix: 'us', code: 'DJIA', name: '道琼斯', aliases: ['美国', '美股', '道指', 'Dow'] },
+      { prefix: 'us', code: 'NDX', name: '纳斯达克', aliases: ['美国', '美股', '纳指', 'Nasdaq'] },
+      { prefix: 'us', code: 'SPX', name: '标普500', aliases: ['美国', '美股', '标普', 'S&P'] },
+      { prefix: 'us', code: 'NDX100', name: '纳斯达克100', aliases: ['美国', '美股', '纳指100', 'Nasdaq100'] },
+      { prefix: 'jp', code: 'N225', name: '日经225', aliases: ['日本', '日股', '日经', 'Nikkei'] },
+      { prefix: 'kr', code: 'KS11', name: '韩国KOSPI', aliases: ['韩国', '韩股', 'KOSPI', 'Korea'] },
+      { prefix: 'hk', code: 'HSI', name: '恒生指数', aliases: ['香港', '港股', '恒指', 'Hang Seng'] },
+      { prefix: 'tw', code: 'TWII', name: '台湾加权', aliases: ['台湾', '台股', 'Taiwan'] },
+      { prefix: 'au', code: 'AS51', name: '澳大利亚标普200', aliases: ['澳洲', '澳大利亚', 'Australia'] },
+      { prefix: 'in', code: 'SENSEX', name: '印度孟买SENSEX', aliases: ['印度', '印股', 'India'] },
+      { prefix: 'uk', code: 'FTSE', name: '英国富时100', aliases: ['英国', '英股', '富时100', 'FTSE'] },
+      { prefix: 'de', code: 'GDAXI', name: '德国DAX30', aliases: ['德国', '德股', 'DAX'] },
+      { prefix: 'fr', code: 'FCHI', name: '法国CAC40', aliases: ['法国', '法股', 'CAC40'] },
+      { prefix: 'sg', code: 'STI', name: '富时新加坡海峡时报', aliases: ['新加坡', '海峡时报', 'Singapore'] },
+      { prefix: 'my', code: 'KLSE', name: '富时马来西亚KLCI', aliases: ['马来西亚', '马股', 'Malaysia'] },
+      { prefix: 'th', code: 'SET', name: '泰国SET', aliases: ['泰国', 'Thailand'] },
+      { prefix: 'nz', code: 'NZ50', name: '新西兰50', aliases: ['新西兰', 'New Zealand'] },
+      { prefix: 'ca', code: 'TSX', name: '加拿大S&P/TSX', aliases: ['加拿大', 'Canada'] }
+    ].map((item) => Object.assign({
+      key: item.prefix + item.code,
+      market: 100,
+      secid: '100.' + item.code,
+      overseas: true
+    }, item));
+    /** Lookup by canonical key (`usDJIA`) and by bare ticker (`DJIA`), both lowercased. */
+    const OVERSEAS_BY_KEY = new Map(OVERSEAS_INDICES.map((item) => [item.key.toLowerCase(), item]));
+    const OVERSEAS_BY_CODE = new Map(OVERSEAS_INDICES.map((item) => [item.code.toLowerCase(), item]));
+    /** Overseas indices offered as one-click toggles in Settings. */
+    const OVERSEAS_GROUPS = [
+      { region: 'us', keys: ['usDJIA', 'usNDX', 'usSPX'] },
+      { region: 'jp', keys: ['jpN225'] },
+      { region: 'kr', keys: ['krKS11'] },
+      { region: 'hk', keys: ['hkHSI'] }
+    ];
+
     const DASH = '--';
 
     //#region dictionaries
     const DICT_ZH = {
       'settings.nav': 'A股行情',
       'settings.title': 'A股实时行情',
-      'settings.description': '在界面角落竖向轮播实时行情，一次显示一支，鼠标悬浮展开全部明细。行情来自东方财富公开接口，仅供参考，不构成投资建议。',
+      'settings.description': '在界面角落竖向轮播 A 股与外围指数实时行情，一次显示一支，鼠标悬浮展开全部明细。行情来自东方财富公开接口，仅供参考，不构成投资建议。',
 
       'settings.enable.title': '显示行情条',
       'settings.enable.hint': '关闭后立即隐藏行情条，并停止后台刷新。',
@@ -103,10 +144,10 @@ window.__ModuleLoader__.load({
       'settings.enable.off': '已关闭',
 
       'settings.codes.title': '监控股票',
-      'settings.codes.hint': '输入名称或代码搜索，从下拉结果中选择即可添加；也可直接输入 6 位代码。会自动推断沪/深/北，指数请写 sh000001、sz399001。',
+      'settings.codes.hint': '输入名称或代码搜索，从下拉结果中选择即可添加；也可直接输入 6 位 A 股代码，会自动推断沪/深/北，A 股指数请写 sh000001、sz399001。外围指数可在下方点选，或搜索 美国 / 日本 / 韩国 等添加。',
       'settings.codes.searchLabel': '搜索股票名称或代码',
-      'settings.codes.searchHint': '输入名称（茅台、沪深300）或代码（600519）即可；↑↓ 选择、Enter 添加。',
-      'settings.codes.placeholder': '搜索名称或代码，如 茅台、600519',
+      'settings.codes.searchHint': '输入名称（茅台、日经225）或代码（600519、N225）即可；↑↓ 选择、Enter 添加。',
+      'settings.codes.placeholder': '搜索名称或代码，如 茅台、600519、日经',
       'settings.codes.add': '添加',
       'settings.codes.clear': '清空',
       'settings.codes.restore': '恢复默认',
@@ -117,8 +158,15 @@ window.__ModuleLoader__.load({
       'settings.codes.remove': '移除 {name}',
       'settings.codes.count': '共 {count} 支',
 
+      'settings.overseas.title': '外围指标',
+      'settings.overseas.hint': '点选即可加入或移出监控。精选美国、日本、韩国、香港主要指数；英国、德国、法国、印度等可在上方监控股票中搜索名称或代码添加。',
+      'overseas.us': '美国',
+      'overseas.jp': '日本',
+      'overseas.kr': '韩国',
+      'overseas.hk': '香港',
+
       'settings.refresh.title': '刷新频率',
-      'settings.refresh.hint': '交易时段按此间隔刷新；休市时自动降到 60 秒，切到其他标签页时暂停。',
+      'settings.refresh.hint': '任一监控市场交易时按此间隔刷新；全部休市时自动降到 60 秒，切到其他标签页时暂停。',
       'settings.refresh.value': '{sec} 秒',
       'settings.refresh.unit': '秒',
 
@@ -147,6 +195,7 @@ window.__ModuleLoader__.load({
       'market.open': '交易中',
       'market.closed': '休市',
       'market.auction': '集合竞价',
+      'market.overseas': '外围交易中',
 
       'widget.empty': '未配置股票',
       'widget.loading': '加载行情…',
@@ -154,6 +203,7 @@ window.__ModuleLoader__.load({
       'widget.retry': '重试',
       'widget.aria': 'A股实时行情',
       'widget.preOpen': '未开盘',
+      'widget.brand': '行情',
 
       'panel.title': 'A股实时行情',
       'panel.count': '{count} 支',
@@ -215,7 +265,7 @@ window.__ModuleLoader__.load({
     const DICT_EN = {
       'settings.nav': 'A-Share Quotes',
       'settings.title': 'A-share real-time quotes',
-      'settings.description': 'A scrolling quote bar docked in a corner; hover it for every field. Quotes come from the public Eastmoney endpoint and are informational only.',
+      'settings.description': 'A scrolling quote bar for A-shares and overseas indices docked in a corner; hover it for every field. Quotes come from the public Eastmoney endpoint and are informational only.',
 
       'settings.enable.title': 'Show the quote bar',
       'settings.enable.hint': 'Hiding the bar stops background refreshes too.',
@@ -223,9 +273,9 @@ window.__ModuleLoader__.load({
       'settings.enable.off': 'Off',
 
       'settings.codes.title': 'Monitored stocks',
-      'settings.codes.hint': 'Type a name or a code and pick from the dropdown; a bare six digit code still works. The exchange is inferred; indices need the prefix, e.g. sh000001 or sz399001.',
+      'settings.codes.hint': 'Type a name or code and pick from the dropdown; a bare six-digit A-share code still works. The exchange is inferred; A-share indices need a prefix, e.g. sh000001 or sz399001. Pick overseas indices below, or search for 美国, 日本, 韩国 and more.',
       'settings.codes.searchLabel': 'Search a stock name or code',
-      'settings.codes.searchHint': 'Names (茅台, 沪深300) and codes (600519) both match; ↑↓ to pick, Enter to add.',
+      'settings.codes.searchHint': 'Names (茅台, 日经225) and codes (600519, N225) both match; ↑↓ to pick, Enter to add.',
       'settings.codes.placeholder': 'Search a name or code, e.g. 茅台, 600519',
       'settings.codes.add': 'Add',
       'settings.codes.clear': 'Clear',
@@ -237,8 +287,15 @@ window.__ModuleLoader__.load({
       'settings.codes.remove': 'Remove {name}',
       'settings.codes.count': '{count} monitored',
 
+      'settings.overseas.title': 'Overseas indices',
+      'settings.overseas.hint': 'Click to add or remove. Featured: major US, Japanese, Korean and Hong Kong indices; search above for the UK, Germany, France, India and more.',
+      'overseas.us': 'US',
+      'overseas.jp': 'Japan',
+      'overseas.kr': 'Korea',
+      'overseas.hk': 'Hong Kong',
+
       'settings.refresh.title': 'Refresh rate',
-      'settings.refresh.hint': 'Used while the market is open; outside sessions it drops to 60 seconds, and a hidden tab pauses it.',
+      'settings.refresh.hint': 'Used while any monitored market is open; when all are closed it drops to 60 seconds, and a hidden tab pauses it.',
       'settings.refresh.value': '{sec} s',
       'settings.refresh.unit': 's',
 
@@ -267,6 +324,7 @@ window.__ModuleLoader__.load({
       'market.open': 'Open',
       'market.closed': 'Closed',
       'market.auction': 'Auction',
+      'market.overseas': 'Overseas open',
 
       'widget.empty': 'No stocks',
       'widget.loading': 'Loading quotes…',
@@ -274,6 +332,7 @@ window.__ModuleLoader__.load({
       'widget.retry': 'Retry',
       'widget.aria': 'A-share real-time quotes',
       'widget.preOpen': 'Pre-open',
+      'widget.brand': 'MKT',
 
       'panel.title': 'A-share quotes',
       'panel.count': '{count}',
@@ -439,7 +498,8 @@ window.__ModuleLoader__.load({
     /**
      * Parse one user-entered code.
      *
-     * Accepted shapes: `600519`, `sh600519`, `SH600519`, `600519.sh`.
+     * Accepted shapes: `600519`, `sh600519`, `SH600519`, `600519.sh`, and the
+     * curated overseas forms `usDJIA`, `DJIA`, `us.DJIA` or `100.DJIA`.
      *
      * @param input - raw text.
      * @returns `{ code, prefix, market, key, secid }`, or null.
@@ -463,7 +523,21 @@ window.__ModuleLoader__.load({
           code = text;
         }
       }
-      if (code === null) return null;
+      if (code === null) {
+        const direct = OVERSEAS_BY_KEY.get(text);
+        if (direct !== undefined) return direct;
+        const separated = /^([a-z]{2})[.:-]([a-z0-9]+)$/.exec(text);
+        if (separated !== null) {
+          const found = OVERSEAS_BY_KEY.get(separated[1] + separated[2]);
+          if (found !== undefined) return found;
+        }
+        const ticker = /^(?:100\.)?([a-z0-9]+)$/.exec(text);
+        if (ticker !== null) {
+          const found = OVERSEAS_BY_CODE.get(ticker[1]);
+          if (found !== undefined) return found;
+        }
+        return null;
+      }
       if (prefix === null) prefix = inferPrefix(code);
       const market = prefix === 'sh' ? 1 : 0;
       return { code: code, prefix: prefix, market: market, key: prefix + code, secid: market + '.' + code };
@@ -534,6 +608,16 @@ window.__ModuleLoader__.load({
           lower: name.toLowerCase()
         });
       }
+      for (const item of OVERSEAS_INDICES) {
+        entries.push({
+          key: item.key,
+          code: item.code,
+          name: item.name,
+          prefix: item.prefix,
+          lower: item.name.toLowerCase(),
+          aliases: item.name.toLowerCase() + ' ' + item.aliases.join(' ').toLowerCase()
+        });
+      }
       symbolTable = entries;
       return symbolTable;
     }
@@ -554,13 +638,21 @@ window.__ModuleLoader__.load({
       const scored = [];
       for (const entry of symbolTableOf()) {
         let score = -1;
+        const ticker = entry.code.toLowerCase();
         if (numeric !== null) {
           if (entry.code === numeric) score = 100;
           else if (entry.code.startsWith(numeric)) score = 80;
+        } else if (ticker === text) {
+          score = Math.max(score, 92);
+        } else if (ticker.startsWith(text)) {
+          score = Math.max(score, 76);
+        } else if (ticker.indexOf(text) >= 0) {
+          score = Math.max(score, 55);
         }
         if (entry.lower === text) score = Math.max(score, 95);
         else if (entry.lower.startsWith(text)) score = Math.max(score, 70);
         else if (entry.lower.indexOf(text) >= 0) score = Math.max(score, 50);
+        if (entry.aliases !== undefined && entry.aliases.indexOf(text) >= 0) score = Math.max(score, 45);
         if (score < 0) continue;
         scored.push({ entry: entry, score: score });
       }
@@ -570,8 +662,12 @@ window.__ModuleLoader__.load({
 
     /** The exchange label shown beside a suggestion. */
     function venueLabel(prefix) {
-      if (prefix === 'sh') return '沪';
-      if (prefix === 'bj') return '京';
+      const labels = {
+        sh: '沪', sz: '深', bj: '京',
+        us: '美', jp: '日', kr: '韩', hk: '港', tw: '台', au: '澳', 'in': '印',
+        uk: '英', de: '德', fr: '法', sg: '新', my: '马', th: '泰', nz: '纽', ca: '加'
+      };
+      if (Object.prototype.hasOwnProperty.call(labels, prefix)) return labels[prefix];
       return '深';
     }
 
@@ -627,12 +723,14 @@ window.__ModuleLoader__.load({
 
     /**
      * Classify the current A-share session.
+     * @param when - instant to classify; defaults to now.
      * @returns `open`, `auction` or `closed`.
      */
-    function marketPhase() {
+    function marketPhase(when) {
       if (PHASE_FORMAT === null) return 'open';
+      const now = when instanceof Date ? when : new Date();
       try {
-        const parts = PHASE_FORMAT.formatToParts(new Date());
+        const parts = PHASE_FORMAT.formatToParts(now);
         const valueOf = (type) => {
           for (const part of parts) if (part.type === type) return part.value;
           return '';
@@ -649,6 +747,108 @@ window.__ModuleLoader__.load({
       } catch (error) {
         return 'open';
       }
+    }
+
+    /**
+     * Approximate trading windows of the overseas venues, in local minutes since
+     * midnight. They only decide whether a quote refresh is still live; the
+     * displayed prices always come straight from the upstream response.
+     */
+    const OVERSEAS_SESSIONS = {
+      us: { zone: 'America/New_York', windows: [[570, 960]] },
+      jp: { zone: 'Asia/Tokyo', windows: [[540, 690], [750, 930]] },
+      kr: { zone: 'Asia/Seoul', windows: [[540, 930]] },
+      hk: { zone: 'Asia/Hong_Kong', windows: [[570, 720], [780, 960]] },
+      tw: { zone: 'Asia/Taipei', windows: [[540, 810]] },
+      au: { zone: 'Australia/Sydney', windows: [[600, 960]] },
+      in: { zone: 'Asia/Kolkata', windows: [[555, 930]] },
+      uk: { zone: 'Europe/London', windows: [[480, 990]] },
+      de: { zone: 'Europe/Berlin', windows: [[540, 1050]] },
+      fr: { zone: 'Europe/Paris', windows: [[540, 1050]] },
+      sg: { zone: 'Asia/Singapore', windows: [[540, 1020]] },
+      my: { zone: 'Asia/Kuala_Lumpur', windows: [[540, 1020]] },
+      th: { zone: 'Asia/Bangkok', windows: [[600, 990]] },
+      nz: { zone: 'Pacific/Auckland', windows: [[600, 1005]] },
+      ca: { zone: 'America/Toronto', windows: [[570, 960]] }
+    };
+    /** Lazily built formatters, one per IANA time zone. */
+    const ZONE_FORMATS = new Map();
+
+    /**
+     * Read the weekday and local minutes for one instant in an IANA zone.
+     * @param zone - IANA zone id.
+     * @param when - instant to read.
+     * @returns `{ weekday, minutes }`, or null when Intl cannot read the zone.
+     */
+    function zoneClock(zone, when) {
+      if (typeof Intl !== 'object' || typeof Intl.DateTimeFormat !== 'function') return null;
+      let formatter = ZONE_FORMATS.get(zone);
+      if (formatter === undefined) {
+        try {
+          formatter = new Intl.DateTimeFormat('en-US', {
+            timeZone: zone,
+            weekday: 'short',
+            hour: '2-digit',
+            minute: '2-digit',
+            hour12: false
+          });
+          ZONE_FORMATS.set(zone, formatter);
+        } catch (error) {
+          return null;
+        }
+      }
+      try {
+        const parts = formatter.formatToParts(when);
+        const valueOf = (type) => {
+          for (const part of parts) if (part.type === type) return part.value;
+          return '';
+        };
+        const hour = Number(valueOf('hour')) % 24;
+        const minute = Number(valueOf('minute'));
+        if (!Number.isFinite(hour) || !Number.isFinite(minute)) return null;
+        return { weekday: valueOf('weekday'), minutes: hour * 60 + minute };
+      } catch (error) {
+        return null;
+      }
+    }
+
+    /**
+     * Whether one overseas venue is in (or near) its trading session.
+     * @param prefix - venue prefix (`us`, `jp`, `kr`, ...).
+     * @param when - instant to check; defaults to now.
+     * @returns true when refreshing at the configured rate is worthwhile.
+     */
+    function overseasMarketOpen(prefix, when) {
+      const session = OVERSEAS_SESSIONS[prefix];
+      if (session === undefined) return false;
+      const clock = zoneClock(session.zone, when instanceof Date ? when : new Date());
+      if (clock === null) return true;
+      if (clock.weekday === 'Sat' || clock.weekday === 'Sun') return false;
+      return session.windows.some((window) => clock.minutes >= window[0] && clock.minutes < window[1]);
+    }
+
+    /**
+     * Whether any of the supplied targets belongs to a market that is open.
+     * A-share codes follow the Asia/Shanghai session above; overseas codes use
+     * their own venue's local clock.
+     * @param codes - setting keys such as `sh600519` or `usDJIA`.
+     * @param when - instant to check; defaults to now.
+     * @returns true when at least one market is open.
+     */
+    function anyMarketOpen(codes, when) {
+      const now = when instanceof Date ? when : new Date();
+      let aShare;
+      for (const code of codes) {
+        const target = parseTarget(code);
+        if (target === null) continue;
+        if (target.overseas === true) {
+          if (overseasMarketOpen(target.prefix, now)) return true;
+        } else {
+          if (aShare === undefined) aShare = marketPhase(now) !== 'closed';
+          if (aShare) return true;
+        }
+      }
+      return false;
     }
     //#endregion
 
@@ -686,7 +886,7 @@ window.__ModuleLoader__.load({
       return {
         key: target.key,
         code: String(row.f12 === undefined ? target.code : row.f12),
-        name: String(row.f14 === undefined || row.f14 === '' ? target.key : row.f14),
+        name: String(row.f14 === undefined || row.f14 === '' ? (target.name === undefined ? target.key : target.name) : row.f14),
         digits: toNumber(row.f1),
         price: price,
         prevClose: prevClose,
@@ -716,7 +916,7 @@ window.__ModuleLoader__.load({
       return {
         key: target.key,
         code: target.code,
-        name: target.key,
+        name: target.name === undefined ? target.key : target.name,
         digits: 2,
         price: null,
         prevClose: null,
@@ -1304,6 +1504,7 @@ window.__ModuleLoader__.load({
     function marketLabel(t, phase) {
       if (phase === 'open') return t('market.open');
       if (phase === 'auction') return t('market.auction');
+      if (phase === 'overseas') return t('market.overseas');
       return t('market.closed');
     }
     //#endregion
@@ -1333,6 +1534,7 @@ window.__ModuleLoader__.load({
         error: null,
         loading: true,
         phase: marketPhase(),
+        active: false,
         wanted: 0
       };
       let targets = [];
@@ -1360,8 +1562,9 @@ window.__ModuleLoader__.load({
       /** @returns the delay before the next poll, in milliseconds. */
       function nextDelay() {
         const base = Math.max(MIN_INTERVAL, settingsStore.get().intervalSec) * 1000;
-        // Only a closed market is stale; a call auction still moves.
-        return marketPhase() === 'closed' ? Math.max(base, IDLE_REFRESH_MS) : base;
+        // A call auction or any open overseas venue still moves.
+        const codes = settingsStore.get().codes.concat(previewCodes());
+        return anyMarketOpen(codes) ? base : Math.max(base, IDLE_REFRESH_MS);
       }
 
       function clearTimer() {
@@ -1395,20 +1598,21 @@ window.__ModuleLoader__.load({
         clearTimer();
         if (!started) return;
         const phase = marketPhase();
+        const activeNow = anyMarketOpen(settingsStore.get().codes.concat(previewCodes()));
         if (typeof document !== 'undefined' && document.hidden) {
-          setState({ phase: phase });
+          setState({ phase: phase, active: activeNow });
           schedule();
           return;
         }
         if (targets.length === 0) {
-          setState({ quotes: [], previews: [], ts: 0, error: null, loading: false, phase: phase, wanted: 0 });
+          setState({ quotes: [], previews: [], ts: 0, error: null, loading: false, phase: phase, active: false, wanted: 0 });
           schedule();
           return;
         }
         abortInFlight();
         const controller = typeof AbortController === 'function' ? new AbortController() : null;
         request = controller;
-        setState({ loading: true, phase: phase, wanted: targets.length });
+        setState({ loading: true, phase: phase, active: activeNow, wanted: targets.length });
         try {
           const secids = targets.map((target) => target.secid).join(',');
           const payload = await requestQuotes(secids, controller === null ? undefined : controller.signal);
@@ -1422,13 +1626,14 @@ window.__ModuleLoader__.load({
             error: null,
             loading: false,
             phase: marketPhase(),
+            active: anyMarketOpen(settingsStore.get().codes.concat(previewCodes())),
             wanted: targets.length
           });
         } catch (error) {
           if (request === controller) request = null;
           if (error !== null && typeof error === 'object' && error.name === 'AbortError') return;
           if (!started) return;
-          setState({ error: describeFailure(error), loading: false, phase: marketPhase(), wanted: targets.length });
+          setState({ error: describeFailure(error), loading: false, phase: marketPhase(), active: activeNow, wanted: targets.length });
         }
         schedule();
       }
@@ -1451,7 +1656,7 @@ window.__ModuleLoader__.load({
         if (!settings.enabled || targets.length === 0) {
           abortInFlight();
           clearTimer();
-          setState({ quotes: [], previews: [], ts: 0, error: null, loading: false, phase: marketPhase(), wanted: 0 });
+          setState({ quotes: [], previews: [], ts: 0, error: null, loading: false, phase: marketPhase(), active: false, wanted: 0 });
           return;
         }
         void poll();
@@ -1474,7 +1679,7 @@ window.__ModuleLoader__.load({
           ? null
           : previewStore.subscribe(() => applyConfiguration(false));
         if (typeof document !== 'undefined') document.addEventListener('visibilitychange', onVisibilityChange);
-        setState({ phase: marketPhase() });
+        setState({ phase: marketPhase(), active: anyMarketOpen(settingsStore.get().codes.concat(previewCodes())) });
         applyConfiguration(true);
       }
 
@@ -2396,8 +2601,14 @@ window.__ModuleLoader__.load({
     }
 
     /**
-     * The intraday chart block shown under an expanded stock row.
-     * @param props - `{ chart, mode, onMode, t }`.
+     * The chart block shown under an expanded stock row.
+     *
+     * A-shares offer intraday views plus daily/weekly/monthly candles. Overseas
+     * indices only offer the daily/weekly/monthly candle views: their upstream
+     * minute bars use a different local session, which the A-share intraday
+     * renderer cannot lay out faithfully.
+     *
+     * @param props - `{ chart, mode, onMode, t, overseas }`.
      * @returns the node.
      */
     function IntradayChart(props) {
@@ -2426,6 +2637,17 @@ window.__ModuleLoader__.load({
         'data-active': mode === value ? 'true' : 'false',
         onClick: () => props.onMode(value)
       }, label);
+      const modes = [];
+      if (props.overseas !== true) {
+        modes.push(
+          modeButton('time', t('chart.timeShare')),
+          modeButton('1', t('chart.oneMinute')),
+          modeButton('5', t('chart.fiveMinutes')));
+      }
+      modes.push(
+        modeButton('day', t('chart.day')),
+        modeButton('week', t('chart.week')),
+        modeButton('month', t('chart.month')));
 
       const tail = isHistory
         ? (rows.length === 0 ? '' : rows[rows.length - 1].date.slice(5))
@@ -2433,13 +2655,7 @@ window.__ModuleLoader__.load({
 
       const head = h('div', { className: 'ast-ch-head' },
         h('span', { className: 'ast-ch-title' }, t(isHistory ? 'chart.klineTitle' : 'chart.title')),
-        h('span', { className: 'ast-ch-seg' },
-          modeButton('time', t('chart.timeShare')),
-          modeButton('1', t('chart.oneMinute')),
-          modeButton('5', t('chart.fiveMinutes')),
-          modeButton('day', t('chart.day')),
-          modeButton('week', t('chart.week')),
-          modeButton('month', t('chart.month'))),
+        h('span', { className: 'ast-ch-seg' }, modes),
         tail === ''
           ? null
           : h('span', { className: 'ast-ch-latest' }, t('chart.latest', { time: tail })),
@@ -2513,7 +2729,14 @@ window.__ModuleLoader__.load({
       // Candles load only for the one expanded row, and only while the panel is open.
       const chartTarget = chartKey === null ? null : parseTarget(chartKey);
       const chartSecid = chartTarget === null ? null : chartTarget.secid;
-      const chartKind = chartMode === 'day' || chartMode === 'week' || chartMode === 'month' ? chartMode : 'intraday';
+      const chartOverseas = chartTarget !== null && chartTarget.overseas === true;
+      // Overseas indices cannot use the A-share intraday axis, so they fall back
+      // to the daily candle even when the last A-share view was intraday.
+      const historyMode = chartMode === 'week' || chartMode === 'month' ? chartMode : 'day';
+      const chartModeShown = chartOverseas ? historyMode : chartMode;
+      const chartKind = chartModeShown === 'day' || chartModeShown === 'week' || chartModeShown === 'month'
+        ? chartModeShown
+        : 'intraday';
       const chartState = intradayViewFor(useIntraday(chartSecid, paused, chartKind), chartSecid, chartKind);
 
       // A removed (or no longer listed) row must not leave an orphan chart open.
@@ -2588,7 +2811,8 @@ window.__ModuleLoader__.load({
 
       const phase = snapshot.phase;
       const hasError = snapshot.error !== null;
-      const live = !hasError && phase !== 'closed';
+      const displayPhase = phase === 'closed' && snapshot.active === true ? 'overseas' : phase;
+      const live = !hasError && displayPhase !== 'closed';
       const idle = count === 0;
       // One extra row repeats the first quote so the reel can loop seamlessly.
       const cells = count > 1 ? quotes.concat([quotes[0]]) : quotes;
@@ -2609,7 +2833,7 @@ window.__ModuleLoader__.load({
       const head = h('div', { className: 'ast-panel-head' },
         h('span', { className: 'ast-panel-title' }, t('panel.title')),
         h('span', { className: 'ast-panel-count' }, t('panel.count', { count: String(quotes.length) })),
-        h('span', { className: 'ast-panel-phase', 'data-phase': phase }, marketLabel(t, phase)),
+        h('span', { className: 'ast-panel-phase', 'data-phase': displayPhase }, marketLabel(t, displayPhase)),
         snapshot.ts
           ? h('span', { className: 'ast-panel-time' }, t('panel.updated', { time: fmtClock(snapshot.ts) }))
           : null);
@@ -2628,7 +2852,13 @@ window.__ModuleLoader__.load({
             onRemove: quote.preview === true ? () => previewStore.remove(quote.key) : undefined
           }),
           expanded
-            ? h(IntradayChart, { chart: chartState, mode: chartMode, onMode: setChartMode, t: t })
+            ? h(IntradayChart, {
+              chart: chartState,
+              mode: chartModeShown,
+              onMode: setChartMode,
+              t: t,
+              overseas: chartOverseas
+            })
             : null);
       };
 
@@ -2722,7 +2952,7 @@ window.__ModuleLoader__.load({
           'data-live': live ? 'true' : 'false',
           'data-error': hasError ? 'true' : 'false'
         }),
-        h('span', { className: 'ast-brand' }, 'A股'),
+        h('span', { className: 'ast-brand' }, t('widget.brand')),
         reel),
         h('div', { className: 'ast-panel' },
           h('div', { className: 'ast-panel-card' }, head, searchBar, failure, body, foot))));
@@ -2803,8 +3033,9 @@ window.__ModuleLoader__.load({
         store.set({ enabled: !store.get().enabled });
       }, [store]);
 
+      const displayPhase = snapshot.phase === 'closed' && snapshot.active === true ? 'overseas' : snapshot.phase;
       const statusRows = [
-        [t('settings.status.market'), marketLabel(t, snapshot.phase)],
+        [t('settings.status.market'), marketLabel(t, displayPhase)],
         [t('settings.status.quotes'), t('settings.status.count', { count: String(settings.codes.length) })],
         [t('settings.status.updated'), snapshot.loading
           ? t('settings.status.refreshing')
@@ -2889,6 +3120,29 @@ window.__ModuleLoader__.load({
             }
           }, t('settings.codes.clear'))));
 
+      const overseasCard = h('div', { className: 'ast-overseas' }, OVERSEAS_GROUPS.map((group) => h('div', {
+        className: 'ast-overseas-group',
+        key: group.region
+      },
+      h('span', { className: 'ast-overseas-region' }, t('overseas.' + group.region)),
+      h('div', { className: 'ast-overseas-list' }, group.keys.map((key) => {
+        const entry = OVERSEAS_BY_KEY.get(key.toLowerCase());
+        const active = knownCodes.has(entry.key);
+        return h('button', {
+          type: 'button',
+          key: entry.key,
+          className: 'ast-os-chip',
+          'data-active': active ? 'true' : 'false',
+          'aria-pressed': active ? 'true' : 'false',
+          onClick: () => {
+            if (active) removeCode(entry.key);
+            else pickEntry(entry);
+          }
+        },
+        h('span', { className: 'ast-os-name' }, entry.name),
+        active ? h('span', { className: 'ast-os-mark' }, '✓') : null);
+      })))));
+
       const refreshCard = h('div', { className: 'ast-slider-row' },
         h('input', {
           className: 'ast-slider',
@@ -2969,6 +3223,7 @@ window.__ModuleLoader__.load({
           }, h('span', { className: 'ast-switch-knob' }))),
         noticeNode,
         settingCard(t('settings.codes.title'), t('settings.codes.hint'), codeCard, 'codes'),
+        settingCard(t('settings.overseas.title'), t('settings.overseas.hint'), overseasCard, 'overseas'),
         settingCard(t('settings.refresh.title'), t('settings.refresh.hint'), refreshCard, 'refresh'),
         settingCard(t('settings.scroll.title'), t('settings.scroll.hint'), scrollCard, 'scroll'),
         settingCard(t('settings.corner.title'), t('settings.corner.hint'), cornerCard, 'corner'),
@@ -3083,7 +3338,7 @@ window.__ModuleLoader__.load({
 .ast-panel-title{font-size:12px;font-weight:600;color:var(--dsw-alias-label-primary)}
 .ast-panel-count{font-family:var(--ast-mono);color:var(--dsw-alias-label-tertiary)}
 .ast-panel-phase{padding:1px 6px;border-radius:999px;border:1px solid var(--dsw-alias-border-l1);font-size:10.5px}
-.ast-panel-phase[data-phase="open"]{color:#2fbf71;border-color:rgba(47,191,113,.45)}
+.ast-panel-phase[data-phase="open"],.ast-panel-phase[data-phase="overseas"]{color:#2fbf71;border-color:rgba(47,191,113,.45)}
 .ast-panel-phase[data-phase="auction"]{color:var(--dsw-alias-state-warn-primary);border-color:var(--dsw-alias-border-l2)}
 .ast-panel-time{margin-left:auto;font-family:var(--ast-mono);font-size:10.5px;color:var(--dsw-alias-label-tertiary)}
 .ast-row{position:relative;display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:2px 10px;padding:7px 8px;border-radius:9px}
@@ -3125,6 +3380,14 @@ window.__ModuleLoader__.load({
 .ast-card-head{display:flex;flex-direction:column;gap:4px}
 .ast-card-title{margin:0;font-size:13px;font-weight:600;line-height:20px}
 .ast-card-hint{margin:0;font-size:11.5px;line-height:17px;color:var(--dsw-alias-label-tertiary)}
+.ast-overseas{display:flex;flex-direction:column;gap:8px}
+.ast-overseas-group{display:flex;align-items:flex-start;gap:10px;flex-wrap:wrap}
+.ast-overseas-region{flex:none;min-width:34px;padding-top:5px;font-size:11px;color:var(--dsw-alias-label-tertiary)}
+.ast-overseas-list{display:flex;flex-wrap:wrap;gap:6px;min-width:0}
+.ast-os-chip{display:inline-flex;align-items:center;gap:5px;height:26px;padding:0 9px;border-radius:999px;border:1px solid var(--dsw-alias-border-l1);background:var(--dsw-alias-bg-layer-2);color:var(--dsw-alias-label-secondary);font:inherit;font-size:11.5px;cursor:pointer;transition:background .14s ease,border-color .14s ease,color .14s ease}
+.ast-os-chip:hover{background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-primary)}
+.ast-os-chip[data-active="true"]{border-color:var(--dsw-alias-brand-primary);color:var(--dsw-alias-label-primary);background:var(--dsw-alias-bg-layer-3)}
+.ast-os-mark{font-size:10px;color:var(--dsw-alias-brand-primary)}
 .ast-code-editor{display:flex;flex-direction:column;gap:10px}
 .ast-add-row{display:flex;align-items:center;gap:8px}
 .ast-combo{position:relative;flex:1 1 auto;min-width:0}

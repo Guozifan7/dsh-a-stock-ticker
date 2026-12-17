@@ -11,19 +11,45 @@ dsh-a-stock-ticker
 ## About / Description（仓库右上角那行简述）
 
 ```
-DSH 插件｜左上角竖向轮播的 A 股实时行情条，悬浮看全部行情与行业指数，点个股看同花顺式盘中分时图，支持名称搜索与刷新频率设置
+DSH 插件｜左上角竖向轮播的 A 股与外围指数实时行情条，悬浮看全部行情与行业指数，点个股看同花顺式盘中分时图与日K/周K/月K，支持名称搜索与刷新频率设置
 ```
 
 英文（如果仓库主语言设成 English）：
 
 ```
-DSH plugin — a compact, rotating A-share quote ticker with a hover panel (quotes + industry boards), Tonghuashun-style intraday charts, and offline name search.
+DSH plugin — a compact, rotating A-share and overseas index quote ticker with a hover panel (quotes + industry boards), Tonghuashun-style intraday charts, day/week/month candlesticks, and offline name search.
 ```
 
 ## Topics（标签，逗号分隔，GitHub 最多 20 个）
 
 ```
 dsh-plugin, deepseek-harness, a-share, stock-ticker, eastmoney, intraday-chart, stock-market, finance, typescript-free, web-ui
+```
+
+## Release 说明（v1.2.0）
+
+```markdown
+## A股实时行情 v1.2.0
+
+### 新增
+- 新增 **外围指标**：内置 18 个主要海外指数，点选即可加入/移出监控，与 A 股一起轮播和查看明细
+  - 美国：道琼斯、纳斯达克、标普500、纳斯达克100
+  - 日本：日经225；韩国：韩国KOSPI
+  - 中国香港：恒生指数；中国台湾：台湾加权
+  - 其他：英国富时100、德国DAX30、法国CAC40、澳大利亚标普200、印度孟买SENSEX、富时新加坡海峡时报、富时马来西亚KLCI、泰国SET、新西兰50、加拿大S&P/TSX
+- 名称搜索支持按国家/地区、名称或代码查找（如「美国」「日经」「N225」「100.KS11」）
+- 外围指数按各自交易时段刷新：任一监控市场开市时按设定频率，全部休市时降到 60 秒；A 股休市而外围开市时显示「外围交易中」
+- 外围指数图表支持 日K / 周K / 月K（默认日K），不提供 分时 / 1分 / 5分
+- Host 同源代理支持 `100.*` 全球指数标识（行情、分钟线、历史 K 线）
+
+### 上手指南
+- 设置 → A股行情 → **外围指标**：点选 美国 / 日本 / 韩国 / 香港 的主要指数即可加入监控；搜索框输入「美国」「日经」「韩国」或 `N225` 可添加更多
+- 悬停行情条展开面板；点外围指数行可看 日K / 周K / 月K
+- 已安装 1.1.0（及更早版本）的用户：只刷新页面不会装上 1.2.0。请先在原配置（profile）里更新到 1.2.0：打开「插件 → 发现」→ 本插件 → 在「版本」里对 `1.2.0` 点「更新」；确认已安装版本为 1.2.0（「插件 → 已安装」→ 本插件 →「当前版本」）后，按需重启 DSH Host，再刷新页面
+- 若通过 `git pull` 本地更新：重启 DSH Host 后再刷新页面；旧 Host 未重启前，外围行情会由浏览器直连东方财富兜底
+
+### 兼容性
+DSH ≥ 0.2.2-rc.3（`engines.dsh`）
 ```
 
 ## Release 说明（v1.1.0）
