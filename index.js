@@ -27,6 +27,22 @@ const KLINE_PATH = '/api/stockTicker/kline';
 /** Exact Fetch route for the daily / weekly / monthly history. */
 const HISTORY_PATH = '/api/stockTicker/history';
 
+/** Exact Fetch route for the whole A-share market's intraday fund flow. */
+const MARKET_FLOW_PATH = '/api/stockTicker/flow';
+
+/** Public whole-market fund-flow endpoint (Eastmoney push2). */
+const MARKET_FLOW_UPSTREAM = 'https://push2.eastmoney.com/api/qt/stock/fflow/kline/get';
+
+/**
+ * Whole-market flow request. `secid` is the Shanghai Composite and `secid2` the
+ * Shenzhen Component; together the upstream returns the combined Shanghai +
+ * Shenzhen market series. Minute rows are: time, main net, small, medium, large,
+ * super-large (all amounts are today's cumulative net inflow in CNY).
+ */
+const MARKET_FLOW_QUERY = '?lmt=0&klt=1&secid=1.000001&secid2=0.399001'
+  + '&fields1=f1,f2,f3,f7'
+  + '&fields2=f51,f52,f53,f54,f55,f56,f57';
+
 /** Public intraday candle endpoint (Eastmoney push2his). */
 const KLINE_UPSTREAM = 'https://push2his.eastmoney.com/api/qt/stock/kline/get';
 
@@ -284,6 +300,18 @@ async function handleHistory(request) {
 }
 
 /**
+ * Answer one whole-market fund-flow request. The upstream target is fixed, so
+ * there is no user-supplied parameter to validate or forward.
+ * @returns the Fetch response carrying `{ ok, payload }` or `{ ok: false, error }`.
+ */
+async function handleMarketFlow() {
+  const result = await fetchUpstream(MARKET_FLOW_UPSTREAM + MARKET_FLOW_QUERY);
+  return result.ok
+    ? jsonResponse(200, { ok: true, payload: result.payload })
+    : jsonResponse(result.status, result.body);
+}
+
+/**
  * Mount every route for as long as this plugin is active.
  * @param ctx - owning Host plugin context.
  */
@@ -315,4 +343,11 @@ export function apply(ctx) {
     requestBody: 'buffered',
     fetch: (request) => handleHistory(request),
   }), 'a-stock-ticker: history route');
+
+  ctx.effect(() => ctx.connection.fetch.register({
+    path: MARKET_FLOW_PATH,
+    methods: ['GET'],
+    requestBody: 'buffered',
+    fetch: () => handleMarketFlow(),
+  }), 'a-stock-ticker: market flow route');
 }

@@ -11,19 +11,41 @@ dsh-a-stock-ticker
 ## About / Description（仓库右上角那行简述）
 
 ```
-DSH 插件｜左上角竖向轮播的 A 股与外围指数实时行情条，悬浮看全部行情与行业指数，点个股看同花顺式盘中分时图与日K/周K/月K，支持名称搜索与刷新频率设置
+DSH 插件｜左上角竖向轮播的 A 股实时行情条，悬浮看 A 股大盘成交与实时资金流向、外围指数与行业指数，点个股看同花顺式盘中分时图与日K/周K/月K，支持名称搜索与刷新频率设置
 ```
 
 英文（如果仓库主语言设成 English）：
 
 ```
-DSH plugin — a compact, rotating A-share and overseas index quote ticker with a hover panel (quotes + industry boards), Tonghuashun-style intraday charts, day/week/month candlesticks, and offline name search.
+DSH plugin — a compact, rotating A-share quote ticker with a hover panel (quotes, whole-market turnover and fund flow, overseas indices and industry boards), Tonghuashun-style intraday charts, day/week/month candlesticks, and offline name search.
 ```
 
 ## Topics（标签，逗号分隔，GitHub 最多 20 个）
 
 ```
 dsh-plugin, deepseek-harness, a-share, stock-ticker, eastmoney, intraday-chart, stock-market, finance, typescript-free, web-ui
+```
+
+## Release 说明（v1.3.0）
+
+```markdown
+## A股实时行情 v1.3.0
+
+### 新增
+- 悬浮面板右侧新增 **A股大盘**：今日沪深两市成交量 / 成交额，以及实时资金流向——主力、超大单·机构、大单·大户、中单·中户、小单·散户（净流入，正红负绿），面板展开时每 10 秒刷新
+- **外围指标** 改为悬浮面板右侧独立区块（位于 A股大盘 与 行业指数之间），不再加入监控股票或参与行情条轮播；每行显示最新价、涨跌幅、今日成交量（有成交额时一并显示）
+- 设置 → A股行情 →「外围指标」可勾选右侧显示的指数，18 个全部可选；默认显示美国三大（道琼斯、纳斯达克、标普500）、日经225、韩国KOSPI、恒生指数
+- 1.2.0 曾把外围指数加入监控列表的选择会自动迁移到右侧显示，不会重复出现在监控股票或行情条
+- Host 新增 `/api/stockTicker/flow` 同源路由，代理东方财富沪深两市大盘资金流分钟序列（`secid=1.000001&secid2=0.399001`），客户端保留直连兜底
+
+### 上手指南
+- 悬停行情条展开面板：右侧从上到下依次为 A股大盘、外围指标、行业指数；行业指数与个股行情行保持原样，不显示成交量或分单资金
+- 大盘成交与资金流为整个 A 股（沪深两市，不含北交所）口径；外围指数上游暂不提供散户/机构分单资金数据
+- 已安装 1.2.0（及更早版本）的用户：只刷新页面不会装上 1.3.0。请先在原配置（profile）里更新到 1.3.0：打开「插件 → 发现」→ 本插件 → 在「版本」里对 `1.3.0` 点「更新」；确认已安装版本为 1.3.0（「插件 → 已安装」→ 本插件 →「当前版本」）后，按需重启 DSH Host，再刷新页面
+- 若通过 `git pull` 本地更新：重启 DSH Host 后再刷新页面；旧 Host 未重启前，大盘资金流会由浏览器直连东方财富兜底
+
+### 兼容性
+DSH ≥ 0.2.2-rc.3（`engines.dsh`）
 ```
 
 ## Release 说明（v1.2.0）

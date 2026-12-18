@@ -43,12 +43,16 @@ window.__ModuleLoader__.load({
     const KLINE_ROUTE = 'api/stockTicker/kline';
     /** Same-origin Host route for the daily / weekly / monthly history. */
     const HISTORY_ROUTE = 'api/stockTicker/history';
+    /** Same-origin Host route for the whole A-share market's intraday fund flow. */
+    const MARKET_FLOW_ROUTE = 'api/stockTicker/flow';
     /** Public quote endpoint, used when the Host route is unavailable. */
     const UPSTREAM_ENDPOINT = 'https://push2.eastmoney.com/api/qt/ulist.np/get';
     /** Public board endpoint, used when the Host route is unavailable. */
     const SECTOR_ENDPOINT = 'https://push2.eastmoney.com/api/qt/clist/get';
     /** Public intraday candle endpoint, used when the Host route is unavailable. */
     const KLINE_ENDPOINT = 'https://push2his.eastmoney.com/api/qt/stock/kline/get';
+    /** Public whole-market fund-flow endpoint, used when the Host route is unavailable. */
+    const MARKET_FLOW_ENDPOINT = 'https://push2.eastmoney.com/api/qt/stock/fflow/kline/get';
     /** Intraday candle refresh while a chart is open, in milliseconds. */
     const KLINE_REFRESH_MS = 15000;
     /** History refresh while a daily/weekly/monthly chart is open, in milliseconds. */
@@ -69,6 +73,8 @@ window.__ModuleLoader__.load({
     const SECTOR_LIMIT = 10;
     /** Board refresh while the hover panel is open, in milliseconds. */
     const SECTOR_REFRESH_MS = 15000;
+    /** Side-panel block refresh while the hover panel is open, in milliseconds. */
+    const SIDE_PANEL_REFRESH_MS = 10000;
     /** Quote fields; keep in sync with the Host half. */
     const QUOTE_FIELDS = 'f1,f2,f3,f4,f5,f6,f7,f8,f9,f12,f13,f14,f15,f16,f17,f18,f20,f21';
 
@@ -88,11 +94,13 @@ window.__ModuleLoader__.load({
     const CORNERS = ['top-left', 'top-right', 'bottom-left', 'bottom-right'];
     /** First-run codes: four liquid names, so a fresh install is not empty. */
     const DEFAULT_CODES = ['sh600519', 'sz000001', 'sz300750', 'sh601398'];
+    /** Overseas indices shown in the right-hand panel on first run. */
+    const DEFAULT_OVERSEAS = ['usDJIA', 'usNDX', 'usSPX', 'jpN225', 'krKS11', 'hkHSI'];
 
     /**
      * Curated overseas indices served from Eastmoney's global-index market
-     * (`market 100`). Each one gets a short venue prefix for search chips and a
-     * canonical key such as `usDJIA`; `secid` is the id the upstream expects.
+     * (`market 100`). Each one gets a short venue prefix for the right-hand
+     * panel and a canonical key such as `usDJIA`; `secid` is the id the upstream expects.
      */
     const OVERSEAS_INDICES = [
       { prefix: 'us', code: 'DJIA', name: '道琼斯', aliases: ['美国', '美股', '道指', 'Dow'] },
@@ -122,12 +130,25 @@ window.__ModuleLoader__.load({
     /** Lookup by canonical key (`usDJIA`) and by bare ticker (`DJIA`), both lowercased. */
     const OVERSEAS_BY_KEY = new Map(OVERSEAS_INDICES.map((item) => [item.key.toLowerCase(), item]));
     const OVERSEAS_BY_CODE = new Map(OVERSEAS_INDICES.map((item) => [item.code.toLowerCase(), item]));
-    /** Overseas indices offered as one-click toggles in Settings. */
+    /** Registry order, used to keep the selected indices stable in the panel and settings. */
+    const OVERSEAS_ORDER = new Map(OVERSEAS_INDICES.map((item, index) => [item.key, index]));
+    /** Every curated index, grouped by region for the Settings toggles. */
     const OVERSEAS_GROUPS = [
-      { region: 'us', keys: ['usDJIA', 'usNDX', 'usSPX'] },
+      { region: 'us', keys: ['usDJIA', 'usNDX', 'usSPX', 'usNDX100'] },
       { region: 'jp', keys: ['jpN225'] },
       { region: 'kr', keys: ['krKS11'] },
-      { region: 'hk', keys: ['hkHSI'] }
+      { region: 'hk', keys: ['hkHSI'] },
+      { region: 'tw', keys: ['twTWII'] },
+      { region: 'uk', keys: ['ukFTSE'] },
+      { region: 'de', keys: ['deGDAXI'] },
+      { region: 'fr', keys: ['frFCHI'] },
+      { region: 'au', keys: ['auAS51'] },
+      { region: 'in', keys: ['inSENSEX'] },
+      { region: 'sg', keys: ['sgSTI'] },
+      { region: 'my', keys: ['myKLSE'] },
+      { region: 'th', keys: ['thSET'] },
+      { region: 'nz', keys: ['nzNZ50'] },
+      { region: 'ca', keys: ['caTSX'] }
     ];
 
     const DASH = '--';
@@ -136,7 +157,7 @@ window.__ModuleLoader__.load({
     const DICT_ZH = {
       'settings.nav': 'A股行情',
       'settings.title': 'A股实时行情',
-      'settings.description': '在界面角落竖向轮播 A 股与外围指数实时行情，一次显示一支，鼠标悬浮展开全部明细。行情来自东方财富公开接口，仅供参考，不构成投资建议。',
+      'settings.description': '在界面角落竖向轮播 A 股实时行情，一次显示一支，鼠标悬浮展开全部明细、右侧外围指标、行业指数与实时资金流向。行情来自东方财富公开接口，仅供参考，不构成投资建议。',
 
       'settings.enable.title': '显示行情条',
       'settings.enable.hint': '关闭后立即隐藏行情条，并停止后台刷新。',
@@ -144,10 +165,10 @@ window.__ModuleLoader__.load({
       'settings.enable.off': '已关闭',
 
       'settings.codes.title': '监控股票',
-      'settings.codes.hint': '输入名称或代码搜索，从下拉结果中选择即可添加；也可直接输入 6 位 A 股代码，会自动推断沪/深/北，A 股指数请写 sh000001、sz399001。外围指数可在下方点选，或搜索 美国 / 日本 / 韩国 等添加。',
+      'settings.codes.hint': '输入名称或代码搜索，从下拉结果中选择即可添加；也可直接输入 6 位代码。会自动推断沪/深/北，指数请写 sh000001、sz399001。',
       'settings.codes.searchLabel': '搜索股票名称或代码',
-      'settings.codes.searchHint': '输入名称（茅台、日经225）或代码（600519、N225）即可；↑↓ 选择、Enter 添加。',
-      'settings.codes.placeholder': '搜索名称或代码，如 茅台、600519、日经',
+      'settings.codes.searchHint': '输入名称（茅台、沪深300）或代码（600519）即可；↑↓ 选择、Enter 添加。',
+      'settings.codes.placeholder': '搜索名称或代码，如 茅台、600519',
       'settings.codes.add': '添加',
       'settings.codes.clear': '清空',
       'settings.codes.restore': '恢复默认',
@@ -159,11 +180,29 @@ window.__ModuleLoader__.load({
       'settings.codes.count': '共 {count} 支',
 
       'settings.overseas.title': '外围指标',
-      'settings.overseas.hint': '点选即可加入或移出监控。精选美国、日本、韩国、香港主要指数；英国、德国、法国、印度等可在上方监控股票中搜索名称或代码添加。',
+      'settings.overseas.hint': '选择在悬浮面板右侧「外围指标」中显示的指数，可多选；它们不占用上方的监控股票，也不参与行情条轮播。',
+      'overseas.title': '外围指标',
       'overseas.us': '美国',
       'overseas.jp': '日本',
       'overseas.kr': '韩国',
       'overseas.hk': '香港',
+      'overseas.tw': '台湾',
+      'overseas.uk': '英国',
+      'overseas.de': '德国',
+      'overseas.fr': '法国',
+      'overseas.au': '澳洲',
+      'overseas.in': '印度',
+      'overseas.sg': '新加坡',
+      'overseas.my': '马来西亚',
+      'overseas.th': '泰国',
+      'overseas.nz': '新西兰',
+      'overseas.ca': '加拿大',
+      'overseas.loading': '加载外围…',
+      'overseas.empty': '未选择外围指标',
+      'overseas.error': '外围获取失败',
+      'overseas.volume': '成交量',
+      'overseas.amount': '成交额',
+      'overseas.flowNote': '外围指数暂不提供散户/机构分单资金数据',
 
       'settings.refresh.title': '刷新频率',
       'settings.refresh.hint': '任一监控市场交易时按此间隔刷新；全部休市时自动降到 60 秒，切到其他标签页时暂停。',
@@ -196,6 +235,9 @@ window.__ModuleLoader__.load({
       'market.closed': '休市',
       'market.auction': '集合竞价',
       'market.overseas': '外围交易中',
+      'market.title': 'A股大盘',
+      'market.loading': '加载大盘数据…',
+      'market.error': '大盘数据获取失败',
 
       'widget.empty': '未配置股票',
       'widget.loading': '加载行情…',
@@ -219,6 +261,18 @@ window.__ModuleLoader__.load({
       'sector.loading': '加载板块…',
       'sector.empty': '暂无板块数据',
       'sector.error': '板块获取失败',
+      'sector.volume': '成交量',
+
+      'flow.title': '资金流向',
+      'flow.main': '主力',
+      'flow.super': '超大单·机构',
+      'flow.large': '大单·大户',
+      'flow.medium': '中单·中户',
+      'flow.small': '小单·散户',
+      'flow.superShort': '机构',
+      'flow.largeShort': '大户',
+      'flow.mediumShort': '中单',
+      'flow.smallShort': '散户',
 
       'search.panelPlaceholder': '搜名称或代码',
       'search.hint': '↑↓ 选择 · Enter 查看',
@@ -265,7 +319,7 @@ window.__ModuleLoader__.load({
     const DICT_EN = {
       'settings.nav': 'A-Share Quotes',
       'settings.title': 'A-share real-time quotes',
-      'settings.description': 'A scrolling quote bar for A-shares and overseas indices docked in a corner; hover it for every field. Quotes come from the public Eastmoney endpoint and are informational only.',
+      'settings.description': 'A scrolling A-share quote bar docked in a corner; hover it for every field, plus overseas indices, industry indices and real-time order-flow breakdowns on the right. Quotes come from the public Eastmoney endpoint and are informational only.',
 
       'settings.enable.title': 'Show the quote bar',
       'settings.enable.hint': 'Hiding the bar stops background refreshes too.',
@@ -273,9 +327,9 @@ window.__ModuleLoader__.load({
       'settings.enable.off': 'Off',
 
       'settings.codes.title': 'Monitored stocks',
-      'settings.codes.hint': 'Type a name or code and pick from the dropdown; a bare six-digit A-share code still works. The exchange is inferred; A-share indices need a prefix, e.g. sh000001 or sz399001. Pick overseas indices below, or search for 美国, 日本, 韩国 and more.',
+      'settings.codes.hint': 'Type a name or code and pick from the dropdown; a bare six-digit code still works. The exchange is inferred; indices need the prefix, e.g. sh000001 or sz399001. Choose overseas indices separately below.',
       'settings.codes.searchLabel': 'Search a stock name or code',
-      'settings.codes.searchHint': 'Names (茅台, 日经225) and codes (600519, N225) both match; ↑↓ to pick, Enter to add.',
+      'settings.codes.searchHint': 'Names (茅台, 沪深300) and codes (600519) both match; ↑↓ to pick, Enter to add.',
       'settings.codes.placeholder': 'Search a name or code, e.g. 茅台, 600519',
       'settings.codes.add': 'Add',
       'settings.codes.clear': 'Clear',
@@ -288,11 +342,29 @@ window.__ModuleLoader__.load({
       'settings.codes.count': '{count} monitored',
 
       'settings.overseas.title': 'Overseas indices',
-      'settings.overseas.hint': 'Click to add or remove. Featured: major US, Japanese, Korean and Hong Kong indices; search above for the UK, Germany, France, India and more.',
+      'settings.overseas.hint': 'Choose which indices appear in the Overseas indices block on the right of the hover panel. They are shown there, not in the monitored watch list or the ticker reel.',
+      'overseas.title': 'Overseas indices',
       'overseas.us': 'US',
       'overseas.jp': 'Japan',
       'overseas.kr': 'Korea',
       'overseas.hk': 'Hong Kong',
+      'overseas.tw': 'Taiwan',
+      'overseas.uk': 'UK',
+      'overseas.de': 'Germany',
+      'overseas.fr': 'France',
+      'overseas.au': 'Australia',
+      'overseas.in': 'India',
+      'overseas.sg': 'Singapore',
+      'overseas.my': 'Malaysia',
+      'overseas.th': 'Thailand',
+      'overseas.nz': 'New Zealand',
+      'overseas.ca': 'Canada',
+      'overseas.loading': 'Loading overseas indices…',
+      'overseas.empty': 'No overseas indices selected',
+      'overseas.error': 'Overseas request failed',
+      'overseas.volume': 'Volume',
+      'overseas.amount': 'Amount',
+      'overseas.flowNote': 'Per-order fund flows are not available for overseas indices',
 
       'settings.refresh.title': 'Refresh rate',
       'settings.refresh.hint': 'Used while any monitored market is open; when all are closed it drops to 60 seconds, and a hidden tab pauses it.',
@@ -325,6 +397,9 @@ window.__ModuleLoader__.load({
       'market.closed': 'Closed',
       'market.auction': 'Auction',
       'market.overseas': 'Overseas open',
+      'market.title': 'A-share market',
+      'market.loading': 'Loading market data…',
+      'market.error': 'Market data request failed',
 
       'widget.empty': 'No stocks',
       'widget.loading': 'Loading quotes…',
@@ -348,6 +423,18 @@ window.__ModuleLoader__.load({
       'sector.loading': 'Loading boards…',
       'sector.empty': 'No board data',
       'sector.error': 'Board request failed',
+      'sector.volume': 'Volume',
+
+      'flow.title': 'Fund flow',
+      'flow.main': 'Main',
+      'flow.super': 'XXL · institutions',
+      'flow.large': 'Large · big players',
+      'flow.medium': 'Medium',
+      'flow.small': 'Small · retail',
+      'flow.superShort': 'Inst.',
+      'flow.largeShort': 'Big',
+      'flow.mediumShort': 'Mid',
+      'flow.smallShort': 'Retail',
 
       'search.panelPlaceholder': 'Search name or code',
       'search.hint': '↑↓ pick · Enter view',
@@ -427,17 +514,36 @@ window.__ModuleLoader__.load({
     function normalizeSettings(raw) {
       const source = raw !== null && typeof raw === 'object' ? raw : {};
       const codes = [];
+      const overseas = [];
       if (Array.isArray(source.codes)) {
         for (const entry of source.codes) {
           const target = parseTarget(entry);
-          if (target !== null && !codes.includes(target.key)) codes.push(target.key);
+          if (target !== null && target.overseas !== true && !codes.includes(target.key)) codes.push(target.key);
         }
       } else {
         codes.push(...DEFAULT_CODES);
       }
+      if (Array.isArray(source.overseas)) {
+        for (const entry of source.overseas) {
+          const target = parseTarget(entry);
+          if (target !== null && target.overseas === true && !overseas.includes(target.key)) overseas.push(target.key);
+        }
+      } else {
+        // 1.2.0 let overseas indices join the watch list. Move those picks to
+        // the right-hand panel instead, so existing users keep their selection.
+        if (Array.isArray(source.codes)) {
+          for (const entry of source.codes) {
+            const target = parseTarget(entry);
+            if (target !== null && target.overseas === true && !overseas.includes(target.key)) overseas.push(target.key);
+          }
+        }
+        if (overseas.length === 0) overseas.push(...DEFAULT_OVERSEAS);
+      }
+      overseas.sort((a, b) => OVERSEAS_ORDER.get(a) - OVERSEAS_ORDER.get(b));
       return {
         enabled: typeof source.enabled === 'boolean' ? source.enabled : true,
         codes: codes,
+        overseas: overseas,
         intervalSec: clampNumber(source.intervalSec, MIN_INTERVAL, MAX_INTERVAL, 5),
         // The old field `scrollSec` described a horizontal marquee loop and has
         // no meaning for the reel, so it is deliberately not carried over.
@@ -567,7 +673,7 @@ window.__ModuleLoader__.load({
       const out = [];
       for (const key of settings.codes) {
         const target = parseTarget(key);
-        if (target !== null) out.push(target);
+        if (target !== null && target.overseas !== true) out.push(target);
       }
       return out;
     }
@@ -608,16 +714,6 @@ window.__ModuleLoader__.load({
           lower: name.toLowerCase()
         });
       }
-      for (const item of OVERSEAS_INDICES) {
-        entries.push({
-          key: item.key,
-          code: item.code,
-          name: item.name,
-          prefix: item.prefix,
-          lower: item.name.toLowerCase(),
-          aliases: item.name.toLowerCase() + ' ' + item.aliases.join(' ').toLowerCase()
-        });
-      }
       symbolTable = entries;
       return symbolTable;
     }
@@ -638,21 +734,13 @@ window.__ModuleLoader__.load({
       const scored = [];
       for (const entry of symbolTableOf()) {
         let score = -1;
-        const ticker = entry.code.toLowerCase();
         if (numeric !== null) {
           if (entry.code === numeric) score = 100;
           else if (entry.code.startsWith(numeric)) score = 80;
-        } else if (ticker === text) {
-          score = Math.max(score, 92);
-        } else if (ticker.startsWith(text)) {
-          score = Math.max(score, 76);
-        } else if (ticker.indexOf(text) >= 0) {
-          score = Math.max(score, 55);
         }
         if (entry.lower === text) score = Math.max(score, 95);
         else if (entry.lower.startsWith(text)) score = Math.max(score, 70);
         else if (entry.lower.indexOf(text) >= 0) score = Math.max(score, 50);
-        if (entry.aliases !== undefined && entry.aliases.indexOf(text) >= 0) score = Math.max(score, 45);
         if (score < 0) continue;
         scored.push({ entry: entry, score: score });
       }
@@ -1012,6 +1100,77 @@ window.__ModuleLoader__.load({
       });
       if (!response.ok) throw new Error('HTTP ' + response.status);
       return await response.json();
+    }
+
+    /**
+     * Build the public URL for today's whole-market (Shanghai + Shenzhen) fund
+     * flow. `secid2` makes the upstream combine both exchanges into one series.
+     * @returns the upstream URL.
+     */
+    function marketFlowUrl() {
+      return MARKET_FLOW_ENDPOINT
+        + '?lmt=0&klt=1&secid=1.000001&secid2=0.399001'
+        + '&fields1=f1,f2,f3,f7'
+        + '&fields2=f51,f52,f53,f54,f55,f56,f57';
+    }
+
+    /**
+     * Request today's whole-market flow series, preferring the bundle's Host
+     * route with the public endpoint as fallback.
+     * @param signal - abort signal.
+     * @returns the upstream payload.
+     */
+    async function requestMarketFlow(signal) {
+      try {
+        const response = await fetch(MARKET_FLOW_ROUTE + '?_=' + Date.now(), {
+          signal: signal,
+          cache: 'no-store',
+          credentials: 'same-origin',
+          headers: { accept: 'application/json' }
+        });
+        if (response.ok) {
+          const body = await response.json();
+          if (body !== null && typeof body === 'object' && body.ok === true && body.payload !== undefined) {
+            return body.payload;
+          }
+        }
+      } catch (error) {
+        if (error !== null && typeof error === 'object' && error.name === 'AbortError') throw error;
+      }
+      const response = await fetch(marketFlowUrl() + '&_=' + Date.now(), {
+        signal: signal,
+        cache: 'no-store',
+        credentials: 'omit'
+      });
+      if (!response.ok) throw new Error('HTTP ' + response.status);
+      return await response.json();
+    }
+
+    /**
+     * Read the latest cumulative minute of the whole-market flow series.
+     * Upstream columns: time, main net, small, medium, large, super-large.
+     * @param payload - upstream JSON.
+     * @returns `{ time, mainNet, smallNet, mediumNet, largeNet, superNet }` or null.
+     */
+    function readMarketFlow(payload) {
+      const data = payload !== null && typeof payload === 'object' ? payload.data : null;
+      const lines = data !== null && typeof data === 'object' && Array.isArray(data.klines) ? data.klines : [];
+      for (let index = lines.length - 1; index >= 0; index -= 1) {
+        const parts = String(lines[index]).split(',');
+        if (parts.length < 6) continue;
+        const flow = {
+          time: parts[0],
+          mainNet: toNumber(parts[1]),
+          smallNet: toNumber(parts[2]),
+          mediumNet: toNumber(parts[3]),
+          largeNet: toNumber(parts[4]),
+          superNet: toNumber(parts[5])
+        };
+        if (flow.mainNet === null && flow.smallNet === null && flow.mediumNet === null
+          && flow.largeNet === null && flow.superNet === null) continue;
+        return flow;
+      }
+      return null;
     }
 
     /**
@@ -1471,9 +1630,36 @@ window.__ModuleLoader__.load({
     function fmtMagnitude(value) {
       if (value === null || value === undefined) return DASH;
       const magnitude = Math.abs(value);
+      if (magnitude >= 1e12) return (value / 1e12).toFixed(2) + '万亿';
       if (magnitude >= 1e8) return (value / 1e8).toFixed(2) + '亿';
       if (magnitude >= 1e4) return (value / 1e4).toFixed(2) + '万';
       return Math.round(value).toString();
+    }
+
+    /** @returns a compact signed magnitude for a money-flow amount. */
+    function fmtFlow(value) {
+      if (value === null || value === undefined) return DASH;
+      const magnitude = Math.abs(value);
+      let text;
+      if (magnitude >= 1e12) text = (magnitude / 1e12).toFixed(2) + '万亿';
+      else if (magnitude >= 1e8) text = (magnitude / 1e8).toFixed(2) + '亿';
+      else if (magnitude >= 1e4) text = (magnitude / 1e4).toFixed(2) + '万';
+      else text = Math.round(magnitude).toString();
+      if (value > 0) return '+' + text;
+      if (value < 0) return '-' + text;
+      return text;
+    }
+
+    /** @returns a positive volume magnitude; zero / missing index volume is a dash. */
+    function fmtVolume(value) {
+      if (value === null || value === undefined || !(value > 0)) return DASH;
+      return fmtMagnitude(value);
+    }
+
+    /** @returns `up`, `down` or `flat` for a signed flow value. */
+    function flowTone(value) {
+      if (value === null || value === undefined || value === 0) return 'flat';
+      return value > 0 ? 'up' : 'down';
     }
 
     /** @returns `up`, `down` or `flat`. */
@@ -1559,12 +1745,19 @@ window.__ModuleLoader__.load({
         return previewStore === undefined || previewStore === null ? [] : previewStore.get();
       }
 
-      /** @returns the delay before the next poll, in milliseconds. */
+      /** @returns the next poll delay, in milliseconds. */
       function nextDelay() {
         const base = Math.max(MIN_INTERVAL, settingsStore.get().intervalSec) * 1000;
-        // A call auction or any open overseas venue still moves.
-        const codes = settingsStore.get().codes.concat(previewCodes());
-        return anyMarketOpen(codes) ? base : Math.max(base, IDLE_REFRESH_MS);
+        // Watched A-share quotes only move while their own auction / session is
+        // open. Overseas indices are refreshed by the panel hook, so their open
+        // hours must not keep the watch-list feed awake all night.
+        return anyMarketOpen(settingsStore.get().codes.concat(previewCodes())) ? base : Math.max(base, IDLE_REFRESH_MS);
+      }
+
+      /** @returns every market key whose open/closed state drives the live indicator. */
+      function trackedCodes() {
+        const settings = settingsStore.get();
+        return settings.codes.concat(Array.isArray(settings.overseas) ? settings.overseas : [], previewCodes());
       }
 
       function clearTimer() {
@@ -1598,7 +1791,7 @@ window.__ModuleLoader__.load({
         clearTimer();
         if (!started) return;
         const phase = marketPhase();
-        const activeNow = anyMarketOpen(settingsStore.get().codes.concat(previewCodes()));
+        const activeNow = anyMarketOpen(trackedCodes());
         if (typeof document !== 'undefined' && document.hidden) {
           setState({ phase: phase, active: activeNow });
           schedule();
@@ -1626,7 +1819,7 @@ window.__ModuleLoader__.load({
             error: null,
             loading: false,
             phase: marketPhase(),
-            active: anyMarketOpen(settingsStore.get().codes.concat(previewCodes())),
+            active: anyMarketOpen(trackedCodes()),
             wanted: targets.length
           });
         } catch (error) {
@@ -1644,6 +1837,7 @@ window.__ModuleLoader__.load({
         return (settings.enabled ? '1' : '0')
           + '|' + settings.intervalSec
           + '|' + settings.codes.join(',')
+          + '|' + (Array.isArray(settings.overseas) ? settings.overseas.join(',') : '')
           + '|' + previewCodes().join(',');
       }
 
@@ -1656,7 +1850,16 @@ window.__ModuleLoader__.load({
         if (!settings.enabled || targets.length === 0) {
           abortInFlight();
           clearTimer();
-          setState({ quotes: [], previews: [], ts: 0, error: null, loading: false, phase: marketPhase(), active: false, wanted: 0 });
+          setState({
+            quotes: [],
+            previews: [],
+            ts: 0,
+            error: null,
+            loading: false,
+            phase: marketPhase(),
+            active: settings.enabled ? anyMarketOpen(trackedCodes()) : false,
+            wanted: 0
+          });
           return;
         }
         void poll();
@@ -1679,7 +1882,7 @@ window.__ModuleLoader__.load({
           ? null
           : previewStore.subscribe(() => applyConfiguration(false));
         if (typeof document !== 'undefined') document.addEventListener('visibilitychange', onVisibilityChange);
-        setState({ phase: marketPhase(), active: anyMarketOpen(settingsStore.get().codes.concat(previewCodes())) });
+        setState({ phase: marketPhase(), active: anyMarketOpen(trackedCodes()) });
         applyConfiguration(true);
       }
 
@@ -1792,6 +1995,140 @@ window.__ModuleLoader__.load({
           if (timer !== null) clearTimeout(timer);
         };
       }, [active]);
+      return board;
+    }
+
+    /**
+     * Load the whole A-share market's turnover and real-time order-flow summary
+     * while the hover panel is open.
+     *
+     * Turnover is Shanghai + Shenzhen (上证指数 + 深证成指, whose amount covers
+     * the whole exchange). The flow series is the upstream's combined
+     * `secid` + `secid2` feed covering both exchanges. Refreshed with the side
+     * panel, independently from the watch-list quote feed.
+     *
+     * @param active - whether the panel is open.
+     * @returns `{ volume, amount, flow, ts, error, loading }`.
+     */
+    function useMarketOverview(active) {
+      const [market, setMarket] = useState(() => ({
+        volume: null,
+        amount: null,
+        flow: null,
+        ts: 0,
+        error: null,
+        loading: true
+      }));
+      useEffect(() => {
+        if (!active) return undefined;
+        let cancelled = false;
+        let timer = null;
+        const controller = typeof AbortController === 'function' ? new AbortController() : null;
+        const signal = controller === null ? undefined : controller.signal;
+        const run = async () => {
+          try {
+            const [flowPayload, quotesPayload] = await Promise.all([
+              requestMarketFlow(signal),
+              requestQuotes('1.000001,0.399001', signal)
+            ]);
+            if (cancelled) return;
+            const flow = readMarketFlow(flowPayload);
+            const indices = readQuotes(quotesPayload, [parseTarget('sh000001'), parseTarget('sz399001')]);
+            let volume = 0;
+            let amount = 0;
+            let hasVolume = false;
+            let hasAmount = false;
+            for (const quote of indices) {
+              if (quote.missing) continue;
+              if (quote.volume !== null) {
+                volume += quote.volume;
+                hasVolume = true;
+              }
+              if (quote.amount !== null) {
+                amount += quote.amount;
+                hasAmount = true;
+              }
+            }
+            setMarket({
+              volume: hasVolume ? volume : null,
+              amount: hasAmount ? amount : null,
+              flow: flow,
+              ts: Date.now(),
+              error: null,
+              loading: false
+            });
+          } catch (error) {
+            if (cancelled) return;
+            if (error !== null && typeof error === 'object' && error.name === 'AbortError') return;
+            setMarket((previous) => Object.assign({}, previous, {
+              error: describeFailure(error),
+              loading: false
+            }));
+          }
+          if (!cancelled) timer = setTimeout(() => { void run(); }, SIDE_PANEL_REFRESH_MS);
+        };
+        setMarket((previous) => (previous.ts === 0
+          ? Object.assign({}, previous, { loading: true })
+          : previous));
+        void run();
+        return () => {
+          cancelled = true;
+          if (controller !== null) controller.abort();
+          if (timer !== null) clearTimeout(timer);
+        };
+      }, [active]);
+      return market;
+    }
+
+    /**
+     * Load the selected overseas indices while the hover panel is open.
+     *
+     * They live in the right-hand column next to the industry boards instead of
+     * the watch list, so they are requested only while that panel is visible.
+     *
+     * @param active - whether the panel is open.
+     * @param keys - ordered setting keys such as `usDJIA`, `jpN225`.
+     * @returns `{ quotes, ts, error, loading }`.
+     */
+    function useOverseasBoard(active, keys) {
+      const [board, setBoard] = useState(() => ({ quotes: [], ts: 0, error: null, loading: true }));
+      const signature = keys.join(',');
+      useEffect(() => {
+        if (!active) return undefined;
+        const targets = keys.map((key) => parseTarget(key)).filter((target) => target !== null && target.overseas === true);
+        if (targets.length === 0) {
+          setBoard({ quotes: [], ts: Date.now(), error: null, loading: false });
+          return undefined;
+        }
+        let cancelled = false;
+        let timer = null;
+        const controller = typeof AbortController === 'function' ? new AbortController() : null;
+        const signal = controller === null ? undefined : controller.signal;
+        const run = async () => {
+          try {
+            const payload = await requestQuotes(targets.map((target) => target.secid).join(','), signal);
+            if (cancelled) return;
+            setBoard({ quotes: readQuotes(payload, targets), ts: Date.now(), error: null, loading: false });
+          } catch (error) {
+            if (cancelled) return;
+            if (error !== null && typeof error === 'object' && error.name === 'AbortError') return;
+            setBoard((previous) => Object.assign({}, previous, {
+              error: describeFailure(error),
+              loading: false
+            }));
+          }
+          if (!cancelled) timer = setTimeout(() => { void run(); }, SIDE_PANEL_REFRESH_MS);
+        };
+        setBoard((previous) => (previous.ts === 0
+          ? Object.assign({}, previous, { loading: true })
+          : previous));
+        void run();
+        return () => {
+          cancelled = true;
+          if (controller !== null) controller.abort();
+          if (timer !== null) clearTimeout(timer);
+        };
+      }, [active, signature]);
       return board;
     }
 
@@ -1926,6 +2263,21 @@ window.__ModuleLoader__.load({
       return h('span', { className: 'ast-metric', key: key },
         h('i', { className: 'ast-metric-label' }, label),
         h('b', { className: 'ast-metric-value' }, value));
+    }
+
+    /**
+     * One money-flow cell: who is buying / selling today and how much.
+     * @param label - category label (main, super-large, large, medium, small).
+     * @param net - net inflow amount in CNY, or null.
+     * @param pct - net inflow as a percentage of turnover, or null.
+     * @param key - React key.
+     * @returns the cell.
+     */
+    function flowCell(label, net, pct, key) {
+      return h('span', { className: 'ast-flow-item', key: key, 'data-dir': flowTone(net) },
+        h('i', { className: 'ast-flow-label' }, label),
+        h('b', { className: 'ast-flow-net' }, fmtFlow(net)),
+        pct === null || pct === undefined ? null : h('em', { className: 'ast-flow-pct' }, fmtPercent(pct)));
     }
 
     /**
@@ -2116,6 +2468,107 @@ window.__ModuleLoader__.load({
       h('span', { className: 'ast-sector-fill', style: { width: magnitude.toFixed(1) + '%' } }),
       h('span', { className: 'ast-sector-name' }, item.name),
       h('span', { className: 'ast-sector-pct' }, fmtPercent(item.pct)));
+    }
+
+    /**
+     * One overseas index row in the right-hand panel: venue, name, last price,
+     * change percent and today's volume / amount.
+     * @param quote - an overseas quote from `readQuotes`.
+     * @param t - translate.
+     * @returns the node.
+     */
+    function overseasRow(quote, t) {
+      const direction = directionOf(quote);
+      const digits = digitsOf(quote);
+      const target = parseTarget(quote.key);
+      const amount = fmtVolume(quote.amount);
+      return h('div', {
+        className: 'ast-os-row',
+        key: quote.key,
+        'data-dir': direction,
+        title: quote.name + ' ' + quote.code
+      },
+      h('span', { className: 'ast-os-venue' }, target === null ? DASH : venueLabel(target.prefix)),
+      h('span', { className: 'ast-os-row-name' }, quote.name),
+      h('span', { className: 'ast-os-row-price ast-' + direction }, fmtPrice(shownPrice(quote), digits)),
+      h('span', { className: 'ast-os-row-pct ast-' + direction }, fmtPercent(quote.pct)),
+      h('div', { className: 'ast-os-row-meta' },
+        h('span', { className: 'ast-os-row-vol' }, t('overseas.volume') + ' ' + fmtVolume(quote.volume)),
+        amount === DASH ? null : h('span', { className: 'ast-os-row-amount' }, t('overseas.amount') + ' ' + amount)));
+    }
+
+    /**
+     * The overseas-index block shown above the industry boards on the right.
+     * @param props - `{ board: { quotes, ts, error, loading }, t }`.
+     * @returns the node.
+     */
+    function OverseasColumn(props) {
+      const board = props.board;
+      const t = props.t;
+      const quotes = Array.isArray(board.quotes) ? board.quotes : [];
+      const failed = board.error !== null && board.error !== undefined;
+      let body;
+      if (quotes.length === 0) {
+        body = h('div', { className: 'ast-side-empty' },
+          board.loading ? t('overseas.loading')
+            : failed ? t('overseas.error') : t('overseas.empty'));
+      } else {
+        body = h('div', { className: 'ast-os-list' }, quotes.map((quote) => overseasRow(quote, t)));
+      }
+      return h('section', { className: 'ast-overseas-panel' },
+        h('div', { className: 'ast-sectors-head' },
+          h('span', { className: 'ast-sectors-title' }, t('overseas.title')),
+          board.ts ? h('span', { className: 'ast-sectors-time' }, fmtClock(board.ts)) : null,
+          failed && quotes.length > 0
+            ? h('span', { className: 'ast-sectors-error', title: board.error }, t('overseas.error'))
+            : null),
+        body,
+        quotes.length === 0 ? null : h('div', { className: 'ast-os-note' }, t('overseas.flowNote')));
+    }
+
+    /**
+     * Whole A-share market summary shown at the top of the right-hand column:
+     * today's combined Shanghai + Shenzhen turnover and the real-time whole-market
+     * fund-flow split (main, institutions, big players, medium, retail).
+     * @param props - `{ market: { volume, amount, flow, ts, error, loading }, t }`.
+     * @returns the node.
+     */
+    function MarketOverview(props) {
+      const market = props.market;
+      const t = props.t;
+      const failed = market.error !== null && market.error !== undefined;
+      const flow = market.flow === undefined ? null : market.flow;
+      const ready = market.ts > 0 || flow !== null || market.volume !== null || market.amount !== null;
+      let body;
+      if (!ready) {
+        body = h('div', { className: 'ast-side-empty' },
+          market.loading ? t('market.loading') : failed ? t('market.error') : t('market.loading'));
+      } else {
+        const flowBody = flow === null
+          ? h('div', { className: 'ast-side-empty' }, DASH)
+          : h('div', { className: 'ast-market-flow-body' },
+            h('div', { className: 'ast-market-main' },
+              h('span', { className: 'ast-market-main-label' }, t('flow.main')),
+              h('b', { className: 'ast-market-main-value ast-' + flowTone(flow.mainNet) }, fmtFlow(flow.mainNet))),
+            h('div', { className: 'ast-market-breakdown' },
+              flowCell(t('flow.super'), flow.superNet, null, 'super'),
+              flowCell(t('flow.large'), flow.largeNet, null, 'large'),
+              flowCell(t('flow.medium'), flow.mediumNet, null, 'medium'),
+              flowCell(t('flow.small'), flow.smallNet, null, 'small')));
+        body = h('div', { className: 'ast-market-body' },
+          h('div', { className: 'ast-market-turnover' },
+            h('span', {}, h('i', {}, t('field.volume')), h('b', {}, fmtVolume(market.volume))),
+            h('span', {}, h('i', {}, t('field.amount')), h('b', {}, fmtVolume(market.amount)))),
+          h('div', { className: 'ast-market-flow' },
+            h('span', { className: 'ast-market-flow-title' }, t('flow.title')),
+            flowBody));
+      }
+      return h('section', { className: 'ast-market-panel' },
+        h('div', { className: 'ast-sectors-head' },
+          h('span', { className: 'ast-sectors-title' }, t('market.title')),
+          market.ts ? h('span', { className: 'ast-sectors-time' }, fmtClock(market.ts)) : null,
+          failed && ready ? h('span', { className: 'ast-sectors-error', title: market.error }, t('market.error')) : null),
+        body);
     }
 
     /**
@@ -2726,6 +3179,8 @@ window.__ModuleLoader__.load({
       const paused = pinned || hovered;
       // Boards load only while the panel is open, and refresh slowly.
       const sectorBoard = useSectorBoard(paused);
+      const overseasBoard = useOverseasBoard(paused, Array.isArray(settings.overseas) ? settings.overseas : []);
+      const marketOverview = useMarketOverview(paused);
       // Candles load only for the one expanded row, and only while the panel is open.
       const chartTarget = chartKey === null ? null : parseTarget(chartKey);
       const chartSecid = chartTarget === null ? null : chartTarget.secid;
@@ -2880,7 +3335,10 @@ window.__ModuleLoader__.load({
 
       const body = h('div', { className: 'ast-panel-body' },
         h('div', { className: 'ast-panel-stocks' }, previewRows, stocks),
-        h(SectorColumn, { board: sectorBoard, t: t }));
+        h('div', { className: 'ast-side' },
+          h(MarketOverview, { market: marketOverview, t: t }),
+          h(OverseasColumn, { board: overseasBoard, t: t }),
+          h(SectorColumn, { board: sectorBoard, t: t })));
 
       const paletteKnown = new Set(settings.codes.concat(previewCodes));
       const searchBar = h('div', { className: 'ast-search' },
@@ -3120,6 +3578,7 @@ window.__ModuleLoader__.load({
             }
           }, t('settings.codes.clear'))));
 
+      const selectedOverseas = Array.isArray(settings.overseas) ? settings.overseas : [];
       const overseasCard = h('div', { className: 'ast-overseas' }, OVERSEAS_GROUPS.map((group) => h('div', {
         className: 'ast-overseas-group',
         key: group.region
@@ -3127,7 +3586,7 @@ window.__ModuleLoader__.load({
       h('span', { className: 'ast-overseas-region' }, t('overseas.' + group.region)),
       h('div', { className: 'ast-overseas-list' }, group.keys.map((key) => {
         const entry = OVERSEAS_BY_KEY.get(key.toLowerCase());
-        const active = knownCodes.has(entry.key);
+        const active = selectedOverseas.includes(entry.key);
         return h('button', {
           type: 'button',
           key: entry.key,
@@ -3135,8 +3594,12 @@ window.__ModuleLoader__.load({
           'data-active': active ? 'true' : 'false',
           'aria-pressed': active ? 'true' : 'false',
           onClick: () => {
-            if (active) removeCode(entry.key);
-            else pickEntry(entry);
+            const current = Array.isArray(store.get().overseas) ? store.get().overseas : [];
+            const next = current.includes(entry.key)
+              ? current.filter((item) => item !== entry.key)
+              : current.concat([entry.key]);
+            store.set({ overseas: next });
+            announce(null, null);
           }
         },
         h('span', { className: 'ast-os-name' }, entry.name),
@@ -3261,16 +3724,47 @@ window.__ModuleLoader__.load({
 .ast-down{color:var(--ast-down)}
 .ast-flat{color:var(--ast-flat)}
 .ast-idle-text{flex:1 1 auto;min-width:0;font-size:11px;line-height:30px;color:var(--dsw-alias-label-tertiary);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.ast-panel{position:absolute;top:100%;left:0;box-sizing:border-box;width:min(820px,calc(100vw - 20px));padding-top:7px;opacity:0;visibility:hidden;transform:translateY(-5px);transition:opacity .15s ease,transform .15s ease,visibility .15s;pointer-events:none}
+.ast-panel{position:absolute;top:100%;left:0;box-sizing:border-box;width:min(940px,calc(100vw - 20px));padding-top:7px;opacity:0;visibility:hidden;transform:translateY(-5px);transition:opacity .15s ease,transform .15s ease,visibility .15s;pointer-events:none}
 .ast-panel-card{display:flex;flex-direction:column;max-height:min(70vh,620px);box-sizing:border-box;overflow:hidden;padding:8px;border-radius:14px;border:1px solid var(--dsw-alias-border-l1);background:var(--dsw-alias-bg-overlay);color:var(--dsw-alias-label-primary);box-shadow:0 22px 56px rgba(0,0,0,.34);backdrop-filter:blur(16px) saturate(1.2);-webkit-backdrop-filter:blur(16px) saturate(1.2);scrollbar-width:thin;-webkit-app-region:no-drag}
-.ast-panel-body{display:grid;grid-template-columns:minmax(0,1fr) 246px;gap:10px;flex:1 1 auto;min-height:0;margin-top:2px}
+.ast-panel-body{display:grid;grid-template-columns:minmax(0,1fr) 330px;gap:10px;flex:1 1 auto;min-height:0;margin-top:2px}
 .ast-panel-stocks{min-width:0;min-height:0;overflow:auto;padding-right:4px;scrollbar-width:thin}
-.ast-sectors{display:flex;flex-direction:column;min-width:0;min-height:0;border-left:1px solid var(--dsw-alias-border-l1);padding-left:10px}
+.ast-side{display:flex;flex-direction:column;gap:8px;min-width:0;min-height:0;overflow-y:auto;border-left:1px solid var(--dsw-alias-border-l1);padding-left:10px;scrollbar-width:thin}
+.ast-market-panel{display:flex;flex-direction:column;gap:2px;min-width:0;flex:none;padding-bottom:8px;border-bottom:1px solid var(--dsw-alias-border-l1)}
+.ast-overseas-panel{display:flex;flex-direction:column;gap:2px;min-width:0;flex:none;padding-bottom:8px;border-bottom:1px solid var(--dsw-alias-border-l1)}
+.ast-sectors{display:flex;flex-direction:column;min-width:0;flex:none}
 .ast-sectors-head{display:flex;align-items:baseline;gap:6px;padding:1px 2px 5px;font-size:10px;color:var(--dsw-alias-label-tertiary)}
 .ast-sectors-title{font-size:11.5px;font-weight:600;color:var(--dsw-alias-label-primary)}
 .ast-sectors-time{margin-left:auto;font-family:var(--ast-mono);font-variant-numeric:tabular-nums}
 .ast-sectors-error{color:var(--dsw-alias-state-error-primary);white-space:nowrap}
-.ast-sector-list{flex:1 1 auto;min-height:0;overflow:auto;scrollbar-width:thin}
+.ast-os-list{display:flex;flex-direction:column;gap:1px}
+.ast-os-row{position:relative;display:grid;grid-template-columns:16px minmax(0,1fr) auto auto;align-items:baseline;gap:1px 6px;padding:4px 4px 3px;border-radius:6px}
+.ast-os-row:hover{background:var(--dsw-alias-interactive-bg-hover)}
+.ast-os-venue{display:inline-flex;align-items:center;justify-content:center;align-self:center;width:15px;height:15px;border-radius:4px;background:var(--dsw-alias-bg-layer-2);color:var(--dsw-alias-label-tertiary);font-size:9px;line-height:1}
+.ast-os-row-name{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:11px;color:var(--dsw-alias-label-secondary)}
+.ast-os-row-price{font-family:var(--ast-mono);font-size:11px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.ast-os-row-pct{min-width:50px;text-align:right;font-family:var(--ast-mono);font-size:10.5px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.ast-os-row-meta{grid-column:1/-1;display:flex;gap:8px;padding-left:22px;font-size:9.5px;line-height:14px;color:var(--dsw-alias-label-tertiary);white-space:nowrap}
+.ast-os-row-meta span{font-family:var(--ast-mono);font-variant-numeric:tabular-nums}
+.ast-os-note{padding:3px 4px 0;font-size:9px;line-height:13px;color:var(--dsw-alias-label-tertiary);opacity:.9}
+.ast-side-empty{padding:8px 4px;font-size:10.5px;line-height:16px;color:var(--dsw-alias-label-tertiary)}
+.ast-market-body{display:flex;flex-direction:column;gap:6px}
+.ast-market-turnover{display:flex;flex-wrap:wrap;gap:2px 12px;padding:0 4px;font-family:var(--ast-mono);font-variant-numeric:tabular-nums;font-size:10px;line-height:16px;color:var(--dsw-alias-label-tertiary)}
+.ast-market-turnover span{display:flex;align-items:baseline;gap:4px}
+.ast-market-turnover i{font-style:normal}
+.ast-market-turnover b{font-weight:500;color:var(--dsw-alias-label-secondary)}
+.ast-market-flow{display:flex;flex-direction:column;gap:4px;padding:0 4px}
+.ast-market-flow-title{font-size:9.5px;letter-spacing:.06em;color:var(--dsw-alias-label-tertiary)}
+.ast-market-flow-body{display:flex;flex-direction:column;gap:4px}
+.ast-market-main{display:flex;align-items:baseline;justify-content:space-between;gap:8px;padding:5px 7px;border-radius:6px;background:var(--dsw-alias-bg-layer-2);font-size:10px;color:var(--dsw-alias-label-tertiary)}
+.ast-market-main-value{font-family:var(--ast-mono);font-size:14px;font-weight:600;font-variant-numeric:tabular-nums}
+.ast-market-breakdown{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 10px}
+.ast-market-breakdown .ast-flow-item{display:flex;flex-wrap:wrap;align-items:baseline;gap:1px 4px;min-width:0;font-size:9.5px;line-height:14px}
+.ast-market-breakdown .ast-flow-label{flex:1 0 100%;font-style:normal;color:var(--dsw-alias-label-tertiary);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ast-market-breakdown .ast-flow-net{font-family:var(--ast-mono);font-variant-numeric:tabular-nums;font-weight:500}
+.ast-market-breakdown .ast-flow-item[data-dir="up"] .ast-flow-net{color:var(--ast-up)}
+.ast-market-breakdown .ast-flow-item[data-dir="down"] .ast-flow-net{color:var(--ast-down)}
+.ast-market-breakdown .ast-flow-item[data-dir="flat"] .ast-flow-net{color:var(--ast-flat)}
+.ast-sector-list{flex:1 1 auto;min-height:0;scrollbar-width:thin}
 .ast-sector{position:relative;display:flex;align-items:center;gap:8px;height:21px;padding:0 4px;border-radius:5px;overflow:hidden}
 .ast-sector:hover{background:var(--dsw-alias-interactive-bg-hover)}
 .ast-sector-fill{position:absolute;left:0;top:4px;bottom:4px;border-radius:4px;opacity:.13;background:var(--ast-flat)}
@@ -3441,7 +3935,7 @@ window.__ModuleLoader__.load({
 .ast-status-row dd[data-kind="error"]{color:var(--dsw-alias-state-error-primary)}
 .ast-source{font-size:10.5px;color:var(--dsw-alias-label-tertiary)}
 @keyframes ast-pulse{0%{transform:scale(.7);opacity:.55}70%{transform:scale(1.5);opacity:0}100%{transform:scale(1.5);opacity:0}}
-@media (max-width: 980px){.ast-panel-body{grid-template-columns:minmax(0,1fr)}.ast-panel{width:min(560px,calc(100vw - 20px))}.ast-sectors{max-height:210px;border-left:0;border-top:1px solid var(--dsw-alias-border-l1);padding-left:0;padding-top:8px}}
+@media (max-width: 980px){.ast-panel-body{grid-template-columns:minmax(0,1fr)}.ast-panel{width:min(620px,calc(100vw - 20px))}.ast-side{max-height:300px;border-left:0;border-top:1px solid var(--dsw-alias-border-l1);padding-left:0;padding-top:8px}}
 @media (prefers-reduced-motion: reduce){.ast-reel-track{transition:none}.ast-dot[data-live="true"]::after{animation:none}.ast-panel{transition:none}}
 `;
 

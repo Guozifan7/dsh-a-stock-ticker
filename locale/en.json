@@ -1,6 +1,6 @@
 {
   "meta": {
     "title": "A-Share Quote Ticker",
-    "description": "Rotates real-time A-share and overseas index quotes in the title bar; hover for every monitored quote plus industry boards, click a row for a Tonghuashun-style intraday chart and day/week/month candlesticks. Includes major US, Japanese, Korean and other overseas indices, with name search, refresh rate, rotation interval and docked corner in Settings."
+    "description": "Rotates real-time A-share quotes in the title bar; hover for every monitored quote, whole A-share market turnover and real-time fund flow (main, institutions, big players, retail), overseas indices and industry boards. Click a row for a Tonghuashun-style intraday chart and day/week/month candlesticks. Includes major US, Japanese, Korean and other overseas indices, with name search, refresh rate, rotation interval and docked corner in Settings."
   }
 }

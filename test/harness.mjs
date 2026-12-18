@@ -19,15 +19,16 @@ const SOURCE = fs.readFileSync(PACKAGE_DIR + 'client.js', 'utf8');
 
 const EXPOSE = 'return {\n      __test: {\n'
   + '        parseTarget, parseMany, normalizeSettings, readQuotes, toQuote, missingQuote,\n'
-  + '        marketPhase, fmtPrice, fmtChange, fmtPercent, fmtMagnitude, directionOf,\n'
+  + '        marketPhase, fmtPrice, fmtChange, fmtPercent, fmtMagnitude, fmtFlow, fmtVolume, flowTone, directionOf,\n'
   + '        shownPrice, digitsOf, targetsOf, createSettingsStore, createQuoteFeed,\n'
   + '        Ticker, SettingsSection, readSettings, STORAGE_KEY, DICT_ZH, DICT_EN,\n'
-  + '        readSectors, requestSectors, sectorUrl, SectorColumn, sectorRow,\n'
+  + '        readSectors, requestSectors, sectorUrl, SectorColumn, sectorRow, OverseasColumn, overseasRow, useOverseasBoard,\n'
+  + '        MarketOverview, useMarketOverview, readMarketFlow, marketFlowUrl, requestMarketFlow,\n'
   + '        searchSymbols, symbolTableOf, createPreviewStore, suggestionRow, venueLabel, useSymbolSearch,\n'
   + '        readIntraday, bucketBars, klineUrl, candleSvg, IntradayChart, panelRow, sessionSlot, timeShareSeries,\n'
   + '        intradayViewFor, timeShareSvg,\n'
   + '        historyUrl, requestHistory, readHistory, movingAverage, niceStep, historySvg,\n'
-  + '        overseasMarketOpen, anyMarketOpen, OVERSEAS_INDICES, OVERSEAS_GROUPS, OVERSEAS_SESSIONS\n'
+  + '        overseasMarketOpen, anyMarketOpen, OVERSEAS_INDICES, OVERSEAS_GROUPS, OVERSEAS_SESSIONS, DEFAULT_OVERSEAS\n'
   + '      },\n      inject: [\'slots\', \'locale\'],\n      apply: apply\n    };';
 
 if (!SOURCE.includes("return {\n      inject: ['slots', 'locale'],")) {
@@ -243,9 +244,9 @@ const PAYLOAD = {
   data: {
     total: 4,
     diff: [
-      { f1: 2, f2: '-', f3: '-', f4: '-', f5: '-', f6: '-', f7: '-', f8: 0.0, f9: 21.12, f12: '600519', f13: 1, f14: '\u8d35\u5dde\u8305\u53f0', f15: '-', f16: '-', f17: '-', f18: 1452.0, f20: 1815118484652, f21: 1815118484652, f23: 6.69 },
-      { f1: 2, f2: 11.98, f3: 2.92, f4: 0.34, f5: 1234567, f6: 1478000000, f7: 3.11, f8: 1.24, f9: 4.32, f12: '000001', f13: 0, f14: '\u5e73\u5b89\u94f6\u884c', f15: 12.1, f16: 11.6, f17: 11.7, f18: 11.64, f20: 225884887825, f21: 225882173295 },
-      { f1: 2, f2: 264.06, f3: -1.24, f4: -3.31, f5: 98765, f6: 2610000000, f7: 2.5, f8: 0.68, f9: 14.2, f12: '300750', f13: 0, f14: '\u5b81\u5fb7\u65f6\u4ee3', f15: 268.2, f16: 262.0, f17: 266.0, f18: 267.37 },
+      { f1: 2, f2: '-', f3: '-', f4: '-', f5: '-', f6: '-', f7: '-', f8: 0.0, f9: 21.12, f12: '600519', f13: 1, f14: '\u8d35\u5dde\u8305\u53f0', f15: '-', f16: '-', f17: '-', f18: 1452.0, f20: 1815118484652, f21: 1815118484652, f23: 6.69, f62: -25465536, f184: -1.99, f66: 26926208, f69: 2.1, f72: -52391744, f75: -4.09, f78: 25465536, f81: 1.99, f84: 0, f87: 0 },
+      { f1: 2, f2: 11.98, f3: 2.92, f4: 0.34, f5: 1234567, f6: 1478000000, f7: 3.11, f8: 1.24, f9: 4.32, f12: '000001', f13: 0, f14: '\u5e73\u5b89\u94f6\u884c', f15: 12.1, f16: 11.6, f17: 11.7, f18: 11.64, f20: 225884887825, f21: 225882173295, f62: -5432679, f184: -1.76, f66: -12732474, f69: -4.13, f72: 7299795, f75: 2.37, f78: 1969869, f81: 0.64, f84: 3462812, f87: 1.12 },
+      { f1: 2, f2: 264.06, f3: -1.24, f4: -3.31, f5: 98765, f6: 2610000000, f7: 2.5, f8: 0.68, f9: 14.2, f12: '300750', f13: 0, f14: '\u5b81\u5fb7\u65f6\u4ee3', f15: 268.2, f16: 262.0, f17: 266.0, f18: 267.37, f62: 123456789, f184: 2.5, f66: 80000000, f69: 1.6, f72: 43456789, f75: 0.9, f78: -50000000, f81: -1, f84: -73456789, f87: -1.5 },
       { f1: 2, f2: 6.1, f3: 0.0, f4: 0.0, f5: 100, f6: 610000, f7: 0.0, f8: 0.0, f9: '-', f12: '601398', f13: 1, f14: '\u5de5\u5546\u94f6\u884c', f15: 6.1, f16: 6.1, f17: 6.1, f18: 6.1 }
     ]
   }
@@ -260,6 +261,32 @@ const OVERSEAS_PAYLOAD = {
       { f1: 2, f2: 47916.42, f3: 0.43, f4: 202.91, f5: 735075536, f6: '-', f7: 1.22, f8: '-', f9: '-', f12: 'DJIA', f13: 100, f14: '\u9053\u743c\u65af', f15: 48094.78, f16: 47513.97, f17: 47767.64, f18: 47713.51, f20: '-', f21: '-' },
       { f1: 2, f2: 59003.26, f3: 1.67, f4: 970.15, f5: 0, f6: '-', f7: 0.95, f8: '-', f9: '-', f12: 'N225', f13: 100, f14: '\u65e5\u7ecf225', f15: 59038.39, f16: 58485.15, f17: 58525.82, f18: 58033.11, f20: '-', f21: '-' },
       { f1: 2, f2: 5145.61, f3: 2.1, f4: 105.92, f5: 60550, f6: '-', f7: 1.54, f8: '-', f9: '-', f12: 'KS11', f13: 100, f14: '\u97e9\u56fdKOSPI', f15: 5192.3, f16: 5114.63, f17: 5192.3, f18: 5039.69, f20: '-', f21: '-' }
+    ]
+  }
+};
+
+/** Whole-market (Shanghai + Shenzhen) minute fund-flow series, last row is 10:20. */
+const MARKET_FLOW_PAYLOAD = {
+  rc: 0,
+  data: {
+    code: '000001',
+    market: 1,
+    name: '上证指数',
+    klines: [
+      '2026-12-18 09:31,885016064.0,-633622016.0,-256691712.0,317715456.0,567300608.0',
+      '2026-12-18 10:20,2138972672.0,-1383750912.0,-760519680.0,545433600.0,1593539072.0'
+    ]
+  }
+};
+
+/** The two benchmark indices whose volume / amount make up the whole-market turnover. */
+const MARKET_QUOTES_PAYLOAD = {
+  rc: 0,
+  data: {
+    total: 2,
+    diff: [
+      { f1: 2, f2: 3631.54, f3: 0.43, f4: 15.5, f5: 168361201, f6: 256714610721.0, f12: '000001', f13: 1, f14: '上证指数', f18: 3616.04 },
+      { f1: 2, f2: 10838.82, f3: 0.24, f4: 26.1, f5: 232005348, f6: 325046345136.7184, f12: '399001', f13: 0, f14: '深证成指', f18: 10813.23 }
     ]
   }
 };
@@ -342,14 +369,24 @@ equal('bulk parsing mixes A-shares and overseas',
   ['sh600519', 'usDJIA', 'jpN225', 'krKS11']);
 equal('bulk parsing keeps the invalid list',
   internals.parseMany('600519 usDJIA\uff0c\u65e5\u7ecf225 N225 100.KS11 bad').invalid, ['\u65e5\u7ecf225', 'bad']);
-equal('overseas codes survive settings normalisation',
-  internals.normalizeSettings({ codes: ['usDJIA', '100.djia', 'jpN225', 'bad'] }).codes,
-  ['usDJIA', 'jpN225']);
+const migratedOverseas = internals.normalizeSettings({ codes: ['usDJIA', '100.djia', 'jpN225', 'bad'] });
+equal('overseas codes are removed from the watch list', migratedOverseas.codes, []);
+equal('1.2.0 overseas watch-list picks move to the right-hand panel',
+  migratedOverseas.overseas, ['usDJIA', 'jpN225']);
 equal('overseas catalogue size', internals.OVERSEAS_INDICES.length, 18);
+equal('all curated indices have a settings group',
+  internals.OVERSEAS_GROUPS.reduce((sum, group) => sum + group.keys.length, 0), 18);
+check('settings groups cover every curated index',
+  internals.OVERSEAS_GROUPS.every((group) => group.keys.every((key) => internals.OVERSEAS_INDICES.some((item) => item.key === key))));
 
 console.log('\n[settings]');
 const defaults = internals.normalizeSettings(null);
 equal('default codes', defaults.codes, ['sh600519', 'sz000001', 'sz300750', 'sh601398']);
+equal('default overseas selection', defaults.overseas, ['usDJIA', 'usNDX', 'usSPX', 'jpN225', 'krKS11', 'hkHSI']);
+equal('explicit empty overseas selection kept', internals.normalizeSettings({ overseas: [] }).overseas, []);
+equal('overseas selection follows registry order',
+  internals.normalizeSettings({ overseas: ['hkHSI', 'usDJIA', 'jpN225'] }).overseas, ['usDJIA', 'jpN225', 'hkHSI']);
+equal('overseas field rejects A-share codes', internals.normalizeSettings({ overseas: ['sh600519', 'bad', 'jpN225'] }).overseas, ['jpN225']);
 equal('default interval', defaults.intervalSec, 5);
 equal('default corner', defaults.corner, 'top-left');
 equal('interval clamped high', internals.normalizeSettings({ intervalSec: 999 }).intervalSec, 60);
@@ -373,6 +410,16 @@ equal('pct dash', internals.fmtPercent(null), '--');
 equal('magnitude yi', internals.fmtMagnitude(2610000000), '26.10\u4ebf');
 equal('magnitude large', internals.fmtMagnitude(1478000000), '14.78\u4ebf');
 equal('magnitude small', internals.fmtMagnitude(1200), '1200');
+equal('flow positive sign', internals.fmtFlow(26926208), '+2692.62\u4e07');
+equal('flow negative sign', internals.fmtFlow(-52391744), '-5239.17\u4e07');
+equal('flow yi scale', internals.fmtFlow(1374473216), '+13.74\u4ebf');
+equal('flow zero', internals.fmtFlow(0), '0');
+equal('flow dash', internals.fmtFlow(null), '--');
+equal('volume zero is a dash', internals.fmtVolume(0), '--');
+equal('volume magnitude', internals.fmtVolume(735075536), '7.35\u4ebf');
+equal('flow tone up', internals.flowTone(1), 'up');
+equal('flow tone down', internals.flowTone(-1), 'down');
+equal('flow tone flat', internals.flowTone(0), 'flat');
 equal('direction up', internals.directionOf({ pct: 1, change: 1 }), 'up');
 equal('direction down', internals.directionOf({ pct: -1, change: -1 }), 'down');
 equal('direction flat', internals.directionOf({ pct: 0, change: 0 }), 'flat');
@@ -423,8 +470,8 @@ const SECTOR_PAYLOAD = {
   data: {
     total: 496,
     diff: [
-      { f2: 4255.3, f3: 5.71, f12: 'BK1518', f13: 90, f14: '\u79cd\u5b50' },
-      { f2: 1662.5, f3: 4.91, f12: 'BK1296', f13: 90, f14: '\u89c6\u9891\u5a92\u4f53' },
+      { f2: 4255.3, f3: 5.71, f5: 13213716, f6: 75940290914, f12: 'BK1518', f13: 90, f14: '\u79cd\u5b50', f62: 1374473216, f184: 1.81, f66: 554289920, f69: 0.73, f72: 820183296, f75: 1.08, f78: -665723136, f81: -0.88, f84: -709457664, f87: -0.94 },
+      { f2: 1662.5, f3: 4.91, f5: 1086713, f6: 6568183017, f12: 'BK1296', f13: 90, f14: '\u89c6\u9891\u5a92\u4f53', f62: 614368352, f184: 9.36, f66: 498537232, f69: 7.59, f72: 115831120, f75: 1.76, f78: -251380320, f81: -3.83, f84: -363017696, f87: -5.53 },
       { f2: 900, f3: '-', f12: 'BK0001', f13: 90, f14: '\u505c\u724c\u677f' }
     ]
   }
@@ -438,6 +485,23 @@ equal('sector payload without data', internals.readSectors(null).length, 0);
 check('sector url keeps the literal plus', internals.sectorUrl('up').includes('fs=m:90+t:2'), internals.sectorUrl('up'));
 check('sector url direction desc', internals.sectorUrl('up').includes('po=1'));
 check('sector url direction asc', internals.sectorUrl('down').includes('po=0'));
+check('sector url stays on the compact board fields', internals.sectorUrl('up').endsWith('fields=f2,f3,f12,f13,f14'), internals.sectorUrl('up'));
+
+console.log('\n[whole A-share market flow]');
+check('market flow url combines Shanghai and Shenzhen',
+  internals.marketFlowUrl().includes('secid=1.000001') && internals.marketFlowUrl().includes('secid2=0.399001')
+    && internals.marketFlowUrl().includes('klt=1') && internals.marketFlowUrl().includes('f56'),
+  internals.marketFlowUrl());
+const marketFlow = internals.readMarketFlow(MARKET_FLOW_PAYLOAD);
+equal('market flow uses the latest minute', marketFlow.time, '2026-12-18 10:20');
+equal('market flow main net', marketFlow.mainNet, 2138972672);
+equal('market flow super-large net', marketFlow.superNet, 1593539072);
+equal('market flow large net', marketFlow.largeNet, 545433600);
+equal('market flow medium net', marketFlow.mediumNet, -760519680);
+equal('market flow small net', marketFlow.smallNet, -1383750912);
+check('market flow null for empty payload', internals.readMarketFlow({ data: { klines: [] } }) === null);
+check('market flow skips malformed rows', internals.readMarketFlow({ data: { klines: ['bad', '2026-12-18 10:20,1,2,3,4,5'] } }).mainNet === 1);
+check('market flow tolerates no data', internals.readMarketFlow(null) === null);
 //#endregion
 
 //#region store and feed
@@ -640,7 +704,9 @@ check('settings renders the overseas card', settingsText.includes('\u5916\u56f4\
 check('settings renders featured overseas indices',
   ['\u9053\u743c\u65af', '\u7eb3\u65af\u8fbe\u514b', '\u6807\u666e500', '\u65e5\u7ecf225', '\u97e9\u56fdKOSPI', '\u6052\u751f\u6307\u6570']
     .every((label) => settingsText.includes(label)), settingsText.slice(0, 1200));
-check('six featured overseas toggles rendered', fake.countClass(settingsTree, 'ast-os-chip') === 6, fake.countClass(settingsTree, 'ast-os-chip'));
+check('all curated overseas toggles rendered', fake.countClass(settingsTree, 'ast-os-chip') === 18, fake.countClass(settingsTree, 'ast-os-chip'));
+check('settings copy says overseas picks live in the right-hand panel',
+  settingsText.includes('\u60ac\u6d6e\u9762\u677f\u53f3\u4fa7') && settingsText.includes('\u4e0d\u5360\u7528'), settingsText.slice(0, 900));
 
 console.log('\n[symbol search]');
 const byCode = internals.searchSymbols('600519', 5);
@@ -656,15 +722,10 @@ equal('empty query', internals.searchSymbols('  ', 5).length, 0);
 check('table non-trivial', internals.symbolTableOf().length > 5000, internals.symbolTableOf().length);
 check('venue labels', internals.venueLabel('sh') === '\u6caa' && internals.venueLabel('sz') === '\u6df1' && internals.venueLabel('bj') === '\u4eac');
 check('overseas venue labels', ['us', 'jp', 'kr', 'hk'].map((prefix) => internals.venueLabel(prefix)).join('') === '\u7f8e\u65e5\u97e9\u6e2f');
-equal('overseas ticker search', internals.searchSymbols('DJIA', 5)[0].key, 'usDJIA');
-equal('overseas ticker search is case-insensitive', internals.searchSymbols('n225', 5)[0].key, 'jpN225');
-check('overseas name search', internals.searchSymbols('\u65e5\u7ecf', 8).some((entry) => entry.key === 'jpN225'),
-  internals.searchSymbols('\u65e5\u7ecf', 8).map((entry) => entry.key));
-equal('overseas country search', internals.searchSymbols('\u97e9\u56fd', 5)[0].key, 'krKS11');
-check('US country search covers Dow, Nasdaq and S&P',
-  ['usDJIA', 'usNDX', 'usSPX'].every((key) => internals.searchSymbols('\u7f8e\u56fd', 10).some((entry) => entry.key === key)),
-  internals.searchSymbols('\u7f8e\u56fd', 10).map((entry) => entry.key));
-check('overseas catalogue merged into search', internals.symbolTableOf().some((entry) => entry.key === 'usDJIA'));
+check('overseas indices stay out of the watch-list search catalogue',
+  !internals.symbolTableOf().some((entry) => entry.key === 'usDJIA') && internals.searchSymbols('DJIA', 5).length === 0);
+check('overseas indices are not returned by country-name search',
+  internals.searchSymbols('\u97e9\u56fd', 5).every((entry) => entry.key !== 'krKS11'));
 
 // Render one suggestion row directly (a plain function of props, no hooks).
 const suggNode = fake.render(function SuggestionProp() {
@@ -715,29 +776,82 @@ check('preview row tag', previewText.includes('\u67e5\u770b'), previewText.slice
 check('preview remove button', fake.countClass(previewTree, 'ast-row-remove') === 1, fake.countClass(previewTree, 'ast-row-remove'));
 check('panel search input', fake.findClass(previewTree, 'ast-search-input') !== null);
 
-const overseasTree = renderComponent(internals.Ticker, {
+console.log('\n[A-share market overview]');
+const marketView = {
+  volume: 400366549,
+  amount: 581760955857.7184,
+  flow: marketFlow,
+  ts: Date.now(),
+  error: null,
+  loading: false
+};
+const marketTree = renderComponent(internals.MarketOverview, { market: marketView, t: ZN });
+const marketText = fake.collectText(marketTree);
+check('market overview title', marketText.includes('A\u80a1\u5927\u76d8'), marketText.slice(0, 200));
+check('market overview shows whole-market volume and amount',
+  marketText.includes('\u6210\u4ea4\u91cf') && marketText.includes('4.00\u4ebf')
+    && marketText.includes('\u6210\u4ea4\u989d') && marketText.includes('5817.61\u4ebf'), marketText.slice(0, 400));
+check('market overview shows real-time flow categories',
+  ['\u8d44\u91d1\u6d41\u5411', '\u4e3b\u529b', '\u8d85\u5927\u5355\u00b7\u673a\u6784', '\u5927\u5355\u00b7\u5927\u6237', '\u4e2d\u5355\u00b7\u4e2d\u6237', '\u5c0f\u5355\u00b7\u6563\u6237']
+    .every((label) => marketText.includes(label)), marketText.slice(0, 500));
+check('market overview shows signed whole-market flow values',
+  ['+21.39\u4ebf', '+15.94\u4ebf', '+5.45\u4ebf', '-7.61\u4ebf', '-13.84\u4ebf'].every((value) => marketText.includes(value)),
+  marketText.slice(0, 600));
+const marketLoading = renderComponent(internals.MarketOverview, {
+  market: { volume: null, amount: null, flow: null, ts: 0, error: null, loading: true }, t: ZN
+});
+check('market overview loading state', fake.collectText(marketLoading).includes('\u52a0\u8f7d\u5927\u76d8\u6570\u636e'), fake.collectText(marketLoading));
+const marketError = renderComponent(internals.MarketOverview, {
+  market: { volume: null, amount: null, flow: null, ts: 0, error: 'down', loading: false }, t: ZN
+});
+check('market overview error state', fake.collectText(marketError).includes('\u5927\u76d8\u6570\u636e\u83b7\u53d6\u5931\u8d25'), fake.collectText(marketError));
+
+console.log('\n[overseas right-hand column]');
+const overseasColumnTree = renderComponent(internals.OverseasColumn, {
+  board: { quotes: overseasQuotes, ts: Date.now(), error: null, loading: false },
+  t: ZN
+});
+const overseasColumnText = fake.collectText(overseasColumnTree);
+check('overseas column title', overseasColumnText.includes('\u5916\u56f4\u6307\u6807'), overseasColumnText.slice(0, 200));
+check('overseas column renders names',
+  ['\u9053\u743c\u65af', '\u65e5\u7ecf225', '\u97e9\u56fdKOSPI'].every((label) => overseasColumnText.includes(label)),
+  overseasColumnText.slice(0, 300));
+check('overseas column renders prices and percentages', overseasColumnText.includes('47916.42') && overseasColumnText.includes('+0.43%'), overseasColumnText.slice(0, 300));
+equal('overseas column row count', fake.countClass(overseasColumnTree, 'ast-os-row'), 3);
+check('overseas column shows today volume', overseasColumnText.includes('\u6210\u4ea4\u91cf 7.35\u4ebf')
+  && overseasColumnText.includes('\u6210\u4ea4\u91cf 6.05\u4e07') && overseasColumnText.includes('\u6210\u4ea4\u91cf --'),
+  overseasColumnText.slice(0, 400));
+check('overseas column explains missing order-flow data',
+  overseasColumnText.includes('\u5916\u56f4\u6307\u6570\u6682\u4e0d\u63d0\u4f9b\u6563\u6237/\u673a\u6784\u5206\u5355\u8d44\u91d1\u6570\u636e'),
+  overseasColumnText.slice(-200));
+const overseasColumnEmpty = renderComponent(internals.OverseasColumn, {
+  board: { quotes: [], ts: 0, error: null, loading: false }, t: ZN
+});
+check('overseas column empty state', fake.collectText(overseasColumnEmpty).includes('\u672a\u9009\u62e9\u5916\u56f4\u6307\u6807'), fake.collectText(overseasColumnEmpty));
+
+const activeOverseasTree = renderComponent(internals.Ticker, {
   store: fakeStore(baseSettings),
   feed: fakeFeed({
-    quotes: overseasQuotes,
+    quotes: renderQuotes,
     previews: [],
     ts: Date.now(),
     error: null,
     loading: false,
     phase: 'closed',
     active: true,
-    wanted: 3
+    wanted: 4
   }),
   previewStore: previewStore,
   ctx: fakeCtx()
 });
-const overseasText = fake.collectText(overseasTree);
-check('overseas rows render names and codes',
-  ['\u9053\u743c\u65af', 'DJIA', '\u65e5\u7ecf225', 'N225', '\u97e9\u56fdKOSPI', 'KS11'].every((label) => overseasText.includes(label)),
-  overseasText.slice(0, 300));
-check('overseas rows render prices and percentages', overseasText.includes('47916.42') && overseasText.includes('+0.43%'), overseasText.slice(0, 300));
-check('overseas-active header replaces closed', overseasText.includes('\u5916\u56f4\u4ea4\u6613\u4e2d') && !overseasText.includes('\u4f11\u5e02'),
-  overseasText.slice(0, 240));
-equal('overseas live dot uses active flag', fake.findClass(overseasTree, 'ast-dot').props['data-live'], 'true');
+const activeOverseasText = fake.collectText(activeOverseasTree);
+check('overseas-active header replaces closed', activeOverseasText.includes('\u5916\u56f4\u4ea4\u6613\u4e2d') && !activeOverseasText.includes('\u4f11\u5e02'),
+  activeOverseasText.slice(0, 240));
+equal('overseas live dot uses active flag', fake.findClass(activeOverseasTree, 'ast-dot').props['data-live'], 'true');
+check('panel lays out a right-hand side column', fake.findClass(activeOverseasTree, 'ast-side') !== null);
+check('side column holds overseas indices and industry boards',
+  fake.countClass(activeOverseasTree, 'ast-overseas-panel') === 1 && fake.countClass(activeOverseasTree, 'ast-sectors') === 1,
+  fake.countClass(activeOverseasTree, 'ast-side'));
 //#endregion
 
 console.log('\n[apply wiring]');
@@ -1127,7 +1241,6 @@ const plainRowTree = fake.render(function PlainRow() {
 const plainRow = fake.findClass(plainRowTree, 'ast-row');
 check('plain row is not a button', plainRow.props.role === undefined && plainRow.props.onClick === undefined);
 
-
 console.log('\n[sector column]');
 const board = {
   up: [{ code: 'BK1518', name: '\u79cd\u5b50', pct: 5.71 }, { code: 'BK1296', name: '\u89c6\u9891\u5a92\u4f53', pct: 4.91 }],
@@ -1152,6 +1265,9 @@ const sectorErrorTree = renderComponent(internals.SectorColumn, {
   board: { up: [], down: [], ts: 0, error: 'boom', loading: false }, t: ZN
 });
 check('sector column error state', fake.collectText(sectorErrorTree).includes('\u677f\u5757\u83b7\u53d6\u5931\u8d25'), fake.collectText(sectorErrorTree));
+
+check('industry rows keep the compact change-only layout',
+  !sectorText.includes('\u6210\u4ea4\u91cf') && !sectorText.includes('\u4e3b\u529b'), sectorText.slice(0, 200));
 
 async function sectorFetchTest() {
   requests.length = 0;
@@ -1550,7 +1666,7 @@ async function switchTest() {
 }
 
 async function overseasTest() {
-  console.log('\n[overseas live flow]');
+  console.log('\n[overseas right-hand panel live flow]');
   const localMini = createMiniReact();
   const localWindow = { __ModuleLoader__: { load(spec) { localWindow.spec = spec; } } };
   const localRun = new Function(
@@ -1568,23 +1684,34 @@ async function overseasTest() {
   fetchImpl = async (url) => {
     requests.push(url);
     const text = String(url);
+    const decoded = decodeURIComponent(text);
+    if (text.includes('stockTicker/flow') || text.includes('fflow')) {
+      return { ok: true, status: 200, json: async () => ({ ok: true, payload: MARKET_FLOW_PAYLOAD }) };
+    }
     if (text.includes('stockTicker/sectors')) {
-      return { ok: true, status: 200, json: async () => ({ ok: true, payload: { data: { diff: [] } } }) };
+      return { ok: true, status: 200, json: async () => ({ ok: true, payload: SECTOR_PAYLOAD }) };
     }
     if (text.includes('history')) {
+      const secidMatch = /secid=([^&]+)/.exec(text);
       const periodMatch = /period=(\w+)/.exec(text);
-      const payload = historyFor('100.DJIA', periodMatch === null ? 'day' : periodMatch[1]);
+      const payload = historyFor(secidMatch === null ? '' : decodeURIComponent(secidMatch[1]), periodMatch === null ? 'day' : periodMatch[1]);
       if (text.includes('stockTicker')) return { ok: true, status: 200, json: async () => ({ ok: true, payload }) };
       return { ok: true, status: 200, json: async () => payload };
     }
     if (text.includes('kline') || text.includes('push2his')) {
       return { ok: true, status: 200, json: async () => ({ rc: 0, data: { klines: [] } }) };
     }
-    return { ok: true, status: 200, json: async () => ({ ok: true, payload: OVERSEAS_PAYLOAD }) };
+    if (decoded.includes('1.000001') && decoded.includes('0.399001')) {
+      return { ok: true, status: 200, json: async () => ({ ok: true, payload: MARKET_QUOTES_PAYLOAD }) };
+    }
+    if (/100\.[A-Z0-9]/.test(decoded)) {
+      return { ok: true, status: 200, json: async () => ({ ok: true, payload: OVERSEAS_PAYLOAD }) };
+    }
+    return { ok: true, status: 200, json: async () => ({ ok: true, payload: PAYLOAD }) };
   };
 
   const settings = local.createSettingsStore();
-  settings.set({ enabled: true, codes: ['usDJIA'] });
+  settings.set({ enabled: true, codes: ['600519'], overseas: ['usDJIA', 'jpN225', 'krKS11'] });
   const preview = local.createPreviewStore();
   const feed = local.createQuoteFeed(settings, preview);
   const props = {
@@ -1595,42 +1722,60 @@ async function overseasTest() {
   };
 
   let tree = await localMini.settle(local.Ticker, props);
-  const rows = localMini.byClass(tree, 'ast-row');
-  equal('overseas feed renders one row', rows.length, 1);
-  check('overseas row uses live data', rows.length === 1
-    && localMini.textOf(rows[0]).includes('\u9053\u743c\u65af')
-    && localMini.textOf(rows[0]).includes('47916.42'), rows.length === 1 ? localMini.textOf(rows[0]).slice(0, 200) : '');
+  let rows = localMini.byClass(tree, 'ast-row');
+  equal('watch list keeps one A-share row', rows.length, 1);
+  check('watch-list row is not an overseas index', rows.length === 1 && !localMini.textOf(rows[0]).includes('\u9053\u743c\u65af'));
+  check('watch-list row has no per-stock flow strip', rows.length === 1 && !localMini.textOf(rows[0]).includes('\u4e3b\u529b'));
+
   localMini.byClass(tree, 'ast-hud')[0].props.onMouseEnter();
   tree = await localMini.settle(local.Ticker, props);
-  if (rows.length === 1) rows[0].props.onClick();
-  tree = await localMini.settle(local.Ticker, props);
-  equal('overseas row opens one chart', localMini.byClass(tree, 'ast-chart').length, 1);
-  check('overseas chart asks for daily history', requests.some((url) => String(url).includes('stockTicker/history')
-    && String(url).includes('secid=100.DJIA') && String(url).includes('period=day')), requests.slice(0, 10));
-  check('overseas chart never asks for A-share minute bars', !requests.some((url) => (String(url).includes('kline')
-    || String(url).includes('klt=1')) && String(url).includes('100.DJIA')), requests.slice(0, 10));
-  const charts = localMini.byClass(tree, 'ast-chart');
-  const chartText = charts.length === 1 ? localMini.textOf(charts[0]) : '';
-  check('overseas chart shows history mode buttons',
-    ['\u65e5K', '\u5468K', '\u6708K'].every((label) => chartText.includes(label)), chartText.slice(0, 200));
-  check('overseas chart hides intraday buttons',
-    !chartText.includes('\u5206\u65f6') && !chartText.includes('1\u5206') && !chartText.includes('5\u5206'), chartText.slice(0, 200));
-  const weekButton = localMini.byClass(tree, 'ast-ch-mode').find((node) => localMini.textOf(node) === '\u5468K');
-  check('overseas week button exists', weekButton !== undefined);
-  if (weekButton !== undefined) {
-    requests.length = 0;
-    weekButton.props.onClick();
-    tree = await localMini.settle(local.Ticker, props);
-    check('overseas week history requested', requests.some((url) => String(url).includes('period=week')
-      && String(url).includes('secid=100.DJIA')), requests.slice(0, 5));
-  }
+  equal('watch list still has one A-share row after hover', localMini.byClass(tree, 'ast-row').length, 1);
+  check('hover requests today\'s whole-market flow', requests.some((url) => String(url).includes('stockTicker/flow')), requests.slice(0, 12));
+  check('hover requests both benchmark indices for turnover', requests.some((url) => decodeURIComponent(String(url)).includes('1.000001')
+    && decodeURIComponent(String(url)).includes('0.399001')), requests.slice(0, 12));
+  check('hover requests the selected overseas indices', requests.some((url) => decodeURIComponent(String(url)).includes('stockTicker/quotes')
+    && decodeURIComponent(String(url)).includes('100.DJIA') && decodeURIComponent(String(url)).includes('100.N225')), requests.slice(0, 12));
+  const side = localMini.byClass(tree, 'ast-side');
+  equal('right-hand side column exists', side.length, 1);
+  const sideText = side.length === 1 ? localMini.textOf(side[0]) : '';
+  check('right-hand column orders market, overseas indices then industry boards',
+    sideText.includes('A\u80a1\u5927\u76d8') && sideText.includes('\u5916\u56f4\u6307\u6807') && sideText.includes('\u884c\u4e1a\u6307\u6570')
+      && sideText.indexOf('A\u80a1\u5927\u76d8') < sideText.indexOf('\u5916\u56f4\u6307\u6807')
+      && sideText.indexOf('\u5916\u56f4\u6307\u6807') < sideText.indexOf('\u884c\u4e1a\u6307\u6570'), sideText.slice(0, 260));
+  check('right-hand column shows whole A-share turnover', sideText.includes('\u6210\u4ea4\u91cf')
+    && sideText.includes('4.00\u4ebf') && sideText.includes('\u6210\u4ea4\u989d') && sideText.includes('5817.61\u4ebf'), sideText.slice(0, 500));
+  check('right-hand column shows whole-market fund-flow split',
+    ['\u8d44\u91d1\u6d41\u5411', '\u4e3b\u529b', '\u8d85\u5927\u5355\u00b7\u673a\u6784', '\u5927\u5355\u00b7\u5927\u6237', '\u4e2d\u5355\u00b7\u4e2d\u6237', '\u5c0f\u5355\u00b7\u6563\u6237']
+      .every((label) => sideText.includes(label))
+      && sideText.includes('+21.39\u4ebf') && sideText.includes('+15.94\u4ebf') && sideText.includes('+5.45\u4ebf')
+      && sideText.includes('-7.61\u4ebf') && sideText.includes('-13.84\u4ebf'), sideText.slice(0, 900));
+  const marketPanel = localMini.byClass(tree, 'ast-market-panel');
+  equal('whole-market summary is its own top block', marketPanel.length, 1);
+  const osRows = localMini.byClass(tree, 'ast-os-row');
+  equal('three selected overseas rows render in the side column', osRows.length, 3);
+  check('overseas rows use live names and prices',
+    ['\u9053\u743c\u65af', '\u65e5\u7ecf225', '\u97e9\u56fdKOSPI'].every((name) => sideText.includes(name)) && sideText.includes('47916.42') && sideText.includes('+0.43%'),
+    sideText.slice(0, 500));
+  check('overseas rows show today volume', sideText.includes('\u6210\u4ea4\u91cf 7.35\u4ebf') && sideText.includes('\u6210\u4ea4\u91cf --'), sideText.slice(0, 600));
+  check('overseas block states order-flow data unavailable', sideText.includes('\u5916\u56f4\u6307\u6570\u6682\u4e0d\u63d0\u4f9b\u6563\u6237/\u673a\u6784\u5206\u5355\u8d44\u91d1\u6570\u636e'), sideText.slice(800, 1400));
+  const sectorRows = localMini.byClass(tree, 'ast-sector');
+  check('industry rows keep the compact change-only layout',
+    sectorRows.length >= 1 && !localMini.textOf(sectorRows[0]).includes('\u6210\u4ea4\u91cf') && !localMini.textOf(sectorRows[0]).includes('\u4e3b\u529b'),
+    sectorRows.length > 0 ? localMini.textOf(sectorRows[0]).slice(0, 260) : '');
+  check('foreign rows never trigger overseas chart fetches',
+    !requests.some((url) => String(url).includes('100.DJIA') && (String(url).includes('history') || String(url).includes('kline'))),
+    requests.slice(0, 12));
 
-  const settingsTreeAgain = await localMini.settle(local.SettingsSection, props);
-  const n225 = localMini.byClass(settingsTreeAgain, 'ast-os-chip').find((node) => localMini.textOf(node).includes('\u65e5\u7ecf225'));
-  check('settings overseas quick pick exists', n225 !== undefined);
-  if (n225 !== undefined) {
-    n225.props.onClick();
-    check('settings quick pick adds the index', settings.get().codes.includes('jpN225'), settings.get().codes);
+  let settingsTreeAgain = await localMini.settle(local.SettingsSection, props);
+  const taiwan = localMini.byClass(settingsTreeAgain, 'ast-os-chip').find((node) => localMini.textOf(node).includes('\u53f0\u6e7e\u52a0\u6743'));
+  check('settings shows an unselected overseas toggle', taiwan !== undefined);
+  if (taiwan !== undefined) {
+    taiwan.props.onClick();
+    check('settings toggle adds the index to the panel selection',
+      settings.get().overseas.includes('twTWII') && !settings.get().codes.includes('twTWII'), settings.get().overseas);
+    settingsTreeAgain = await localMini.settle(local.SettingsSection, props);
+    const selectedTaiwan = localMini.byClass(settingsTreeAgain, 'ast-os-chip').find((node) => localMini.textOf(node).includes('\u53f0\u6e7e\u52a0\u6743'));
+    check('settings toggle shows selected state', selectedTaiwan !== undefined && selectedTaiwan.props['data-active'] === 'true');
   }
   localMini.dispose();
 }
