@@ -12,12 +12,12 @@
     {
       "name": "dsh-a-stock-ticker",
       "title": {
-        "en": "A-Share Quote Ticker",
-        "zh": "A股实时行情"
+        "en": "A-Share Quote Ticker for DSH Windows",
+        "zh": "A股实时行情（DSH Windows）"
       },
       "description": {
-        "en": "Rotates real-time A-share quotes in the title bar; hover for every monitored quote, whole A-share market turnover and real-time fund flow (main, institutions, big players, retail), overseas indices and industry boards. Click a row for a Tonghuashun-style intraday chart and day/week/month candlesticks. Includes major US, Japanese, Korean and other overseas indices plus Nasdaq futures, with name search, refresh rate, rotation interval and docked corner in Settings.",
-        "zh": "在界面标题栏竖向轮播 A 股实时行情，悬浮展开全部明细、A 股大盘成交与实时资金流向（主力/机构/大户/散户）、外围指数与行业指数；点个股看同花顺式盘中分时图与日K/周K/月K；支持美国、日本、韩国等主要外围指标（含纳指期货）、名称搜索、刷新频率、轮播间隔与停靠角落设置。"
+        "en": "Supports DSH Windows Desktop (DeepSeek Harness for Windows) and the dsh web build. Rotates real-time A-share quotes in the title bar; hover for every monitored quote, whole A-share market turnover and real-time fund flow (main, institutions, big players, retail), overseas indices and industry boards. Click a row for a Tonghuashun-style intraday chart and day/week/month candlesticks. Includes major US, Japanese, Korean and other overseas indices plus Nasdaq futures, with name search, refresh rate, rotation interval and docked corner in Settings.",
+        "zh": "支持 DSH Windows 桌面版（DeepSeek Harness for Windows），也适用于 dsh web。在界面标题栏竖向轮播 A 股实时行情，悬浮展开全部明细、A 股大盘成交与实时资金流向（主力/机构/大户/散户）、外围指数与行业指数；点个股看同花顺式盘中分时图与日K/周K/月K；支持美国、日本、韩国等主要外围指标（含纳指期货）、名称搜索、刷新频率、轮播间隔与停靠角落设置。"
       },
       "icon": "icons/dsh-a-stock-ticker.svg",
       "author": "Guozifan7",
@@ -32,7 +32,7 @@
           "source": {
             "type": "git",
             "url": "https://github.com/Guozifan7/dsh-a-stock-ticker",
-            "commit": "a9665df1cdd3c0d0ca91227fe1f969a60a60b086"
+            "commit": "32e51396214912d478ac66952c8ee64c2ad0879d"
           },
           "engines": {
             "dsh": ">=0.2.2-rc.3"
