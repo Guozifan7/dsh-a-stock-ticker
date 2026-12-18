@@ -23,7 +23,7 @@ DSH plugin — a compact, rotating A-share quote ticker with a hover panel (quot
 ## Topics（标签，逗号分隔，GitHub 最多 20 个）
 
 ```
-dsh-plugin, deepseek-harness, a-share, stock-ticker, eastmoney, intraday-chart, stock-market, finance, typescript-free, web-ui
+dsh-plugin, deepseek-harness, a-share, stock-ticker, eastmoney, intraday-chart, fund-flow, overseas-indices, nasdaq-futures, stock-market, finance, typescript-free, web-ui
 ```
 
 ## Release 说明（v1.4.0）
