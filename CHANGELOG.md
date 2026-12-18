@@ -4,6 +4,10 @@
 
 ## [1.4.0] - 2026-12-18
 
+### 文档与平台支持
+
+- 明确标注支持 **DSH Windows 桌面版**（DeepSeek Harness for Windows / DSH Desktop），也适用于 `dsh web` 网页版；README、插件元数据、仓库简介与 GitHub Topics 同步加入 `DSH Windows`、`dsh-windows`、`windows-desktop` 等关键词。
+
 ### 新增
 
 - **外围指标新增「纳指期货」**：东方财富 `103.NQ00Y`（CME 小型纳指当月连续 / 主连），在悬浮面板右侧「外围指标」中显示最新价与涨跌幅；上游未返回成交量时显示 `--`。外围指标共 19 项（18 个指数 + 1 个期货）。

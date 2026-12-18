@@ -1,11 +1,16 @@
-# A股实时行情 · DSH 插件
+# A股实时行情 · DSH Windows 桌面版插件
 
+> **支持 DSH Windows 桌面版（DeepSeek Harness for Windows）**，也适用于 `dsh web` 网页版。
+>
 > 在 [DeepSeek Harness](https://github.com/deepseek-ai) Web 界面左上角常驻一条窄行情条：**竖向轮播、一次一支** A 股实时行情；鼠标悬浮展开全部明细、**A股大盘今日成交与实时资金流向**、主要外围指数（美国、日本、韩国等）与行业指数，**点个股直接看同花顺式盘中分时图**。
 
 [English](README.en.md) · [更新日志](CHANGELOG.md) · [参与贡献](CONTRIBUTING.md)
 
 [![test](https://github.com/Guozifan7/dsh-a-stock-ticker/actions/workflows/test.yml/badge.svg)](https://github.com/Guozifan7/dsh-a-stock-ticker/actions/workflows/test.yml)
 ![license](https://img.shields.io/badge/license-MIT-blue)
+![DSH Windows](https://img.shields.io/badge/DSH-Windows%20Desktop%20%E6%94%AF%E6%8C%81-6eea78)
+
+**平台：DSH Windows 桌面版（Windows 10/11）· 也支持 `dsh web` 网页版 · DSH ≥ 0.2.2-rc.3**
 
 ![行情条](docs/ticker.png)
 
@@ -47,11 +52,15 @@
 
 <img src="docs/settings.png" width="440" alt="设置页">
 
+## 平台支持（DSH Windows）
+
+- **DSH Windows 桌面版**（DeepSeek Harness for Windows / DSH Desktop）：支持，已在 Windows 11 上验证；默认标题栏停靠偏移按 Windows 桌面版窗口调校。
+- **`dsh web` 网页版**：同样可用；若窗口布局不同，可在设置里切换停靠角落或微调 `client.js` 中的偏移。
+- **版本要求**：DeepSeek Harness **≥ 0.2.2-rc.3**（`engines.dsh` 已声明，低版本会被拒绝安装）。
+
 ## 安装
 
-要求：DeepSeek Harness **≥ 0.2.2-rc.3**（`engines.dsh` 已声明，低版本会被拒绝安装）。
-
-三种方式任选其一。
+三种方式任选其一（Windows 桌面版请使用 `--profile desktop`，这也是最常见的情况）。
 
 ### 1. 一条命令（推荐）
 
@@ -59,7 +68,7 @@
 dsh plugin --profile desktop add github:Guozifan7/dsh-a-stock-ticker
 ```
 
-把 `desktop` 换成你的 profile 名（网页版通常是 `web`）。装完刷新页面。
+把 `desktop` 换成你的 profile 名（DSH Windows 桌面版通常就是 `desktop`，网页版通常是 `web`）。装完刷新页面。
 
 ### 2. 在 DSH 的「发现」里搜索安装
 
@@ -156,7 +165,7 @@ node test/harness.mjs      # 395 项
 
 - A 股仅支持沪深京股票、指数与场内 ETF。外围指标只在悬浮面板右侧显示，不进入监控列表或行情条轮播；外围上游暂不提供分单资金数据。纳指期货为 CME 小型纳指当月连续（主连，东财市场代码 `103`），不是指数现货，合约会按月换月。
 - A股大盘资金流为东方财富沪指 + 深成指合并口径，覆盖沪深两市（不含北交所）；分单分类为数据源口径，仅供参考，不构成投资建议。
-- 标题栏停靠的左右偏移（左 158px / 右 152px）按 DSH 桌面版窗口菜单与按钮位置调校，换语言或改主题后若发生遮挡，可在设置里换角落，或改 `client.js` 中 `.ast-layer[data-corner=...]` 的数值。
+- 标题栏停靠的左右偏移（左 158px / 右 152px）按 DSH Windows 桌面版窗口菜单与按钮位置调校，换语言或改主题后若发生遮挡，可在设置里换角落，或改 `client.js` 中 `.ast-layer[data-corner=...]` 的数值。
 - 分时图按分钟收盘价绘制；一字板会画成一条水平线并标注「一字」，这是真实行情而非渲染错误。
 - 第三方接口可能限频或变更，插件不做本地缓存与重试退避（只有失败提示）。
 

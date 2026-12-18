@@ -1,11 +1,16 @@
-# A-Share Quote Ticker · DSH Plugin
+# A-Share Quote Ticker · DSH Windows Desktop Plugin
 
+> **Supports DSH for Windows (DeepSeek Harness Windows Desktop)** and also works with the `dsh web` browser build.
+>
 > A compact real-time A-share quote ticker for the [DeepSeek Harness](https://github.com/deepseek-ai) Web UI. It sits in the title-bar strip, rotates **one symbol at a time**, expands into a full quote panel with **whole A-share market turnover and real-time fund flow**, major overseas indices (US, Japan, Korea and more) and industry boards on hover, and opens a **Tonghuashun-style intraday chart** when you click a row.
 
 [中文](README.md) · [Changelog](CHANGELOG.md) · [Contributing](CONTRIBUTING.md)
 
 [![test](https://github.com/Guozifan7/dsh-a-stock-ticker/actions/workflows/test.yml/badge.svg)](https://github.com/Guozifan7/dsh-a-stock-ticker/actions/workflows/test.yml)
 ![license](https://img.shields.io/badge/license-MIT-blue)
+![DSH Windows](https://img.shields.io/badge/DSH-Windows%20Desktop%20supported-6eea78)
+
+**Platform: DSH Windows Desktop (Windows 10/11) · also works with `dsh web` · DSH ≥ 0.2.2-rc.3**
 
 ![Ticker](docs/ticker.png)
 
@@ -47,11 +52,15 @@
 
 <img src="docs/settings.png" width="440" alt="Settings page">
 
+## Platform support (DSH Windows)
+
+- **DSH Windows Desktop** (DeepSeek Harness for Windows / DSH Desktop): supported and verified on Windows 11. The default title-bar dock offsets are tuned for the Windows desktop window layout.
+- **`dsh web` browser build**: also works; if your layout differs, switch the docked corner in Settings or adjust the offsets in `client.js`.
+- **Version requirement**: DeepSeek Harness **≥ 0.2.2-rc.3** (`engines.dsh` is declared; older releases refuse the install).
+
 ## Install
 
-Requires DeepSeek Harness **≥ 0.2.2-rc.3** (`engines.dsh` is declared; older releases refuse the install).
-
-Pick one.
+Pick one (on DSH Windows Desktop use `--profile desktop`, which is the usual setup).
 
 ### 1. One command (recommended)
 
@@ -59,7 +68,7 @@ Pick one.
 dsh plugin --profile desktop add github:Guozifan7/dsh-a-stock-ticker
 ```
 
-Replace `desktop` with your profile name (`web` for the web build), then refresh the page.
+Replace `desktop` with your profile name (on DSH Windows Desktop it is usually `desktop`; for the web build it is usually `web`), then refresh the page.
 
 ### 2. Through DSH's Discover tab
 
@@ -153,7 +162,7 @@ Editing `client.js` only needs a page refresh; editing `index.js` (the Host half
 
 - A-shares cover SH/SZ/BJ stocks, indices and ETFs. The 19 curated overseas indices / futures appear only in the hover panel's right-hand block (not the watch list or ticker reel); Eastmoney does not publish per-order retail / institution fund-flow data for them. Nasdaq futures are the CME E-mini Nasdaq-100 front-month continuous contract (Eastmoney market `103`), not the spot index; the contract rolls monthly.
 - Whole-market fund flow is the combined Shanghai Composite + Shenzhen Component series (Shanghai + Shenzhen only, Beijing excluded). Order-size buckets are Eastmoney's classification, not investment advice.
-- The title-bar dock offsets (left 158px / right 152px) are tuned for the DSH desktop window layout; switch corners in settings or adjust the `.ast-layer[data-corner=...]` values if another locale or theme overlaps them.
+- The title-bar dock offsets (left 158px / right 152px) are tuned for the DSH Windows desktop window layout; switch corners in settings or adjust the `.ast-layer[data-corner=...]` values if another locale or theme overlaps them.
 - The intraday chart is drawn from minute closes; a sealed limit session renders as a flat line tagged "flat", which is the real quote rather than a rendering error.
 - The upstream endpoints may rate-limit or change; there is no local cache or retry backoff (failures are surfaced in the UI).
 

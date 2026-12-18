@@ -11,25 +11,28 @@ dsh-a-stock-ticker
 ## About / Description（仓库右上角那行简述）
 
 ```
-DSH 插件｜左上角竖向轮播的 A 股实时行情条，悬浮看 A 股大盘成交与实时资金流向、外围指数与纳指期货、行业指数，点个股看同花顺式盘中分时图与日K/周K/月K，支持名称搜索与刷新频率设置
+DSH Windows 插件｜支持 DSH Windows 桌面版（DeepSeek Harness for Windows）｜左上角竖向轮播的 A 股实时行情条，悬浮看 A 股大盘成交与实时资金流向、外围指数与纳指期货、行业指数，点个股看同花顺式盘中分时图与日K/周K/月K，支持名称搜索与刷新频率设置
 ```
 
 英文（如果仓库主语言设成 English）：
 
 ```
-DSH plugin — a compact, rotating A-share quote ticker with a hover panel (quotes, whole-market turnover and fund flow, overseas indices and Nasdaq futures, industry boards), Tonghuashun-style intraday charts, day/week/month candlesticks, and offline name search.
+DSH Windows plugin — an A-share quote ticker for DSH for Windows (DeepSeek Harness Windows Desktop) and `dsh web`: compact rotating quotes, a hover panel (whole-market turnover and fund flow, overseas indices including Nasdaq futures, industry boards), Tonghuashun-style intraday charts, day/week/month candlesticks, and offline name search.
 ```
 
 ## Topics（标签，逗号分隔，GitHub 最多 20 个）
 
 ```
-dsh-plugin, deepseek-harness, a-share, stock-ticker, eastmoney, intraday-chart, fund-flow, overseas-indices, nasdaq-futures, stock-market, finance, typescript-free, web-ui
+dsh-plugin, dsh-windows, dsh-desktop, windows-desktop, windows, deepseek-harness, a-share, stock-ticker, eastmoney, intraday-chart, fund-flow, overseas-indices, nasdaq-futures, stock-market, finance, typescript-free, web-ui
 ```
 
 ## Release 说明（v1.4.0）
 
 ```markdown
 ## A股实时行情 v1.4.0
+
+### 平台支持
+- 明确支持 **DSH Windows 桌面版（DeepSeek Harness for Windows / DSH Desktop）**，也适用于 `dsh web` 网页版；默认标题栏停靠偏移按 DSH Windows 桌面版调校
 
 ### 新增
 - **外围指标新增「纳指期货」**：CME 小型纳指当月连续（主连，东方财富 `103.NQ00Y`），显示在悬浮面板右侧「外围指标」中，含最新价、涨跌幅；上游未返回成交量时显示 `--`
