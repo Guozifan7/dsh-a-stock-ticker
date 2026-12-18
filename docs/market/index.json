@@ -16,8 +16,8 @@
         "zh": "A股实时行情"
       },
       "description": {
-        "en": "Rotates real-time A-share and overseas index quotes in the title bar; hover for every monitored quote plus industry boards, click a row for a Tonghuashun-style intraday chart and day/week/month candlesticks. Includes major US, Japanese, Korean and other overseas indices, with name search, refresh rate, rotation interval and docked corner in Settings.",
-        "zh": "在界面标题栏竖向轮播 A 股与外围指数实时行情，悬浮展开全部行情与行业指数，点个股看同花顺式盘中分时图与日K/周K/月K；支持美国、日本、韩国等主要外围指标，以及名称搜索、刷新频率、轮播间隔与停靠角落设置。"
+        "en": "Rotates real-time A-share quotes in the title bar; hover for every monitored quote, whole A-share market turnover and real-time fund flow (main, institutions, big players, retail), overseas indices and industry boards. Click a row for a Tonghuashun-style intraday chart and day/week/month candlesticks. Includes major US, Japanese, Korean and other overseas indices, with name search, refresh rate, rotation interval and docked corner in Settings.",
+        "zh": "在界面标题栏竖向轮播 A 股实时行情，悬浮展开全部明细、A 股大盘成交与实时资金流向（主力/机构/大户/散户）、外围指数与行业指数；点个股看同花顺式盘中分时图与日K/周K/月K；支持美国、日本、韩国等主要外围指标、名称搜索、刷新频率、轮播间隔与停靠角落设置。"
       },
       "icon": "icons/dsh-a-stock-ticker.svg",
       "author": "Guozifan7",
@@ -27,12 +27,12 @@
       },
       "versions": [
         {
-          "version": "1.2.0",
-          "publishTimestamp": 1797469132,
+          "version": "1.3.0",
+          "publishTimestamp": 1797560833,
           "source": {
             "type": "git",
             "url": "https://github.com/Guozifan7/dsh-a-stock-ticker",
-            "commit": "fa56dbf18ef0453211ded53d840edff193ed25f8"
+            "commit": "8bb2b2bc5414e536d84f70387da1cfd26ae71948"
           },
           "engines": {
             "dsh": ">=0.2.2-rc.3"
