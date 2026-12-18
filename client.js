@@ -95,18 +95,24 @@ window.__ModuleLoader__.load({
     /** First-run codes: four liquid names, so a fresh install is not empty. */
     const DEFAULT_CODES = ['sh600519', 'sz000001', 'sz300750', 'sh601398'];
     /** Overseas indices shown in the right-hand panel on first run. */
-    const DEFAULT_OVERSEAS = ['usDJIA', 'usNDX', 'usSPX', 'jpN225', 'krKS11', 'hkHSI'];
+    const DEFAULT_OVERSEAS = ['usDJIA', 'usNDX', 'usSPX', 'usNQ00Y', 'jpN225', 'krKS11', 'hkHSI'];
+    /** Bumped when a newly curated overseas entry should join existing non-empty selections. */
+    const OVERSEAS_REVISION = 2;
+    /** Newly curated entry introduced with revision 2 (Nasdaq futures). */
+    const OVERSEAS_ADDED = 'usNQ00Y';
 
     /**
-     * Curated overseas indices served from Eastmoney's global-index market
-     * (`market 100`). Each one gets a short venue prefix for the right-hand
-     * panel and a canonical key such as `usDJIA`; `secid` is the id the upstream expects.
+     * Curated overseas indices. Most come from Eastmoney's global-index market
+     * (`market 100`); Nasdaq futures use the overseas-futures market (`103`).
+     * Each one gets a short venue prefix for the right-hand panel and a
+     * canonical key such as `usDJIA`; `secid` is the id the upstream expects.
      */
     const OVERSEAS_INDICES = [
       { prefix: 'us', code: 'DJIA', name: '道琼斯', aliases: ['美国', '美股', '道指', 'Dow'] },
       { prefix: 'us', code: 'NDX', name: '纳斯达克', aliases: ['美国', '美股', '纳指', 'Nasdaq'] },
       { prefix: 'us', code: 'SPX', name: '标普500', aliases: ['美国', '美股', '标普', 'S&P'] },
       { prefix: 'us', code: 'NDX100', name: '纳斯达克100', aliases: ['美国', '美股', '纳指100', 'Nasdaq100'] },
+      { prefix: 'us', code: 'NQ00Y', name: '纳指期货', market: 103, session: 'us_futures', aliases: ['纳指期货', '小型纳指', '小型纳指当月连续', '纳指当月连续', '纳指主连', 'NQ', 'NQ00Y', 'Nasdaq futures'] },
       { prefix: 'jp', code: 'N225', name: '日经225', aliases: ['日本', '日股', '日经', 'Nikkei'] },
       { prefix: 'kr', code: 'KS11', name: '韩国KOSPI', aliases: ['韩国', '韩股', 'KOSPI', 'Korea'] },
       { prefix: 'hk', code: 'HSI', name: '恒生指数', aliases: ['香港', '港股', '恒指', 'Hang Seng'] },
@@ -121,12 +127,15 @@ window.__ModuleLoader__.load({
       { prefix: 'th', code: 'SET', name: '泰国SET', aliases: ['泰国', 'Thailand'] },
       { prefix: 'nz', code: 'NZ50', name: '新西兰50', aliases: ['新西兰', 'New Zealand'] },
       { prefix: 'ca', code: 'TSX', name: '加拿大S&P/TSX', aliases: ['加拿大', 'Canada'] }
-    ].map((item) => Object.assign({
-      key: item.prefix + item.code,
-      market: 100,
-      secid: '100.' + item.code,
-      overseas: true
-    }, item));
+    ].map((item) => {
+      const market = item.market === undefined ? 100 : item.market;
+      return Object.assign({}, item, {
+        key: item.prefix + item.code,
+        market: market,
+        secid: market + '.' + item.code,
+        overseas: true
+      });
+    });
     /** Lookup by canonical key (`usDJIA`) and by bare ticker (`DJIA`), both lowercased. */
     const OVERSEAS_BY_KEY = new Map(OVERSEAS_INDICES.map((item) => [item.key.toLowerCase(), item]));
     const OVERSEAS_BY_CODE = new Map(OVERSEAS_INDICES.map((item) => [item.code.toLowerCase(), item]));
@@ -134,7 +143,7 @@ window.__ModuleLoader__.load({
     const OVERSEAS_ORDER = new Map(OVERSEAS_INDICES.map((item, index) => [item.key, index]));
     /** Every curated index, grouped by region for the Settings toggles. */
     const OVERSEAS_GROUPS = [
-      { region: 'us', keys: ['usDJIA', 'usNDX', 'usSPX', 'usNDX100'] },
+      { region: 'us', keys: ['usDJIA', 'usNDX', 'usSPX', 'usNQ00Y', 'usNDX100'] },
       { region: 'jp', keys: ['jpN225'] },
       { region: 'kr', keys: ['krKS11'] },
       { region: 'hk', keys: ['hkHSI'] },
@@ -539,11 +548,19 @@ window.__ModuleLoader__.load({
         }
         if (overseas.length === 0) overseas.push(...DEFAULT_OVERSEAS);
       }
+      // Revision 2 added Nasdaq futures. Add it once to existing non-empty
+      // selections; an explicit empty selection stays empty, and removing it
+      // later is remembered through `overseasRevision` in the saved settings.
+      if (source.overseasRevision !== OVERSEAS_REVISION
+        && overseas.length > 0 && !overseas.includes(OVERSEAS_ADDED)) {
+        overseas.push(OVERSEAS_ADDED);
+      }
       overseas.sort((a, b) => OVERSEAS_ORDER.get(a) - OVERSEAS_ORDER.get(b));
       return {
         enabled: typeof source.enabled === 'boolean' ? source.enabled : true,
         codes: codes,
         overseas: overseas,
+        overseasRevision: OVERSEAS_REVISION,
         intervalSec: clampNumber(source.intervalSec, MIN_INTERVAL, MAX_INTERVAL, 5),
         // The old field `scrollSec` described a horizontal marquee loop and has
         // no meaning for the reel, so it is deliberately not carried over.
@@ -637,7 +654,7 @@ window.__ModuleLoader__.load({
           const found = OVERSEAS_BY_KEY.get(separated[1] + separated[2]);
           if (found !== undefined) return found;
         }
-        const ticker = /^(?:100\.)?([a-z0-9]+)$/.exec(text);
+        const ticker = /^(?:(?:100|103)\.)?([a-z0-9]+)$/.exec(text);
         if (ticker !== null) {
           const found = OVERSEAS_BY_CODE.get(ticker[1]);
           if (found !== undefined) return found;
@@ -844,6 +861,9 @@ window.__ModuleLoader__.load({
      */
     const OVERSEAS_SESSIONS = {
       us: { zone: 'America/New_York', windows: [[570, 960]] },
+      // E-mini Nasdaq-100 futures trade nearly around the clock on weekdays;
+      // the daily maintenance break is ignored for this status-only check.
+      us_futures: { zone: 'America/New_York', windows: [[0, 1440]] },
       jp: { zone: 'Asia/Tokyo', windows: [[540, 690], [750, 930]] },
       kr: { zone: 'Asia/Seoul', windows: [[540, 930]] },
       hk: { zone: 'Asia/Hong_Kong', windows: [[570, 720], [780, 960]] },
@@ -930,7 +950,8 @@ window.__ModuleLoader__.load({
         const target = parseTarget(code);
         if (target === null) continue;
         if (target.overseas === true) {
-          if (overseasMarketOpen(target.prefix, now)) return true;
+          const session = target.session === undefined ? target.prefix : target.session;
+          if (overseasMarketOpen(session, now)) return true;
         } else {
           if (aShare === undefined) aShare = marketPhase(now) !== 'closed';
           if (aShare) return true;
@@ -2481,15 +2502,16 @@ window.__ModuleLoader__.load({
       const direction = directionOf(quote);
       const digits = digitsOf(quote);
       const target = parseTarget(quote.key);
+      const label = target === null || target.name === undefined ? quote.name : target.name;
       const amount = fmtVolume(quote.amount);
       return h('div', {
         className: 'ast-os-row',
         key: quote.key,
         'data-dir': direction,
-        title: quote.name + ' ' + quote.code
+        title: label + ' ' + quote.code
       },
       h('span', { className: 'ast-os-venue' }, target === null ? DASH : venueLabel(target.prefix)),
-      h('span', { className: 'ast-os-row-name' }, quote.name),
+      h('span', { className: 'ast-os-row-name' }, label),
       h('span', { className: 'ast-os-row-price ast-' + direction }, fmtPrice(shownPrice(quote), digits)),
       h('span', { className: 'ast-os-row-pct ast-' + direction }, fmtPercent(quote.pct)),
       h('div', { className: 'ast-os-row-meta' },

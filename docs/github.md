@@ -11,19 +11,40 @@ dsh-a-stock-ticker
 ## About / Description（仓库右上角那行简述）
 
 ```
-DSH 插件｜左上角竖向轮播的 A 股实时行情条，悬浮看 A 股大盘成交与实时资金流向、外围指数与行业指数，点个股看同花顺式盘中分时图与日K/周K/月K，支持名称搜索与刷新频率设置
+DSH 插件｜左上角竖向轮播的 A 股实时行情条，悬浮看 A 股大盘成交与实时资金流向、外围指数与纳指期货、行业指数，点个股看同花顺式盘中分时图与日K/周K/月K，支持名称搜索与刷新频率设置
 ```
 
 英文（如果仓库主语言设成 English）：
 
 ```
-DSH plugin — a compact, rotating A-share quote ticker with a hover panel (quotes, whole-market turnover and fund flow, overseas indices and industry boards), Tonghuashun-style intraday charts, day/week/month candlesticks, and offline name search.
+DSH plugin — a compact, rotating A-share quote ticker with a hover panel (quotes, whole-market turnover and fund flow, overseas indices and Nasdaq futures, industry boards), Tonghuashun-style intraday charts, day/week/month candlesticks, and offline name search.
 ```
 
 ## Topics（标签，逗号分隔，GitHub 最多 20 个）
 
 ```
 dsh-plugin, deepseek-harness, a-share, stock-ticker, eastmoney, intraday-chart, stock-market, finance, typescript-free, web-ui
+```
+
+## Release 说明（v1.4.0）
+
+```markdown
+## A股实时行情 v1.4.0
+
+### 新增
+- **外围指标新增「纳指期货」**：CME 小型纳指当月连续（主连，东方财富 `103.NQ00Y`），显示在悬浮面板右侧「外围指标」中，含最新价、涨跌幅；上游未返回成交量时显示 `--`
+- 外围指标共 19 项（18 个指数 + 纳指期货）；默认选择加入纳指期货，已安装 1.3.0 的非空外围选择会自动补上，之后可手动取消
+- 纳指期货按美东工作日近乎 24 小时的近似时段参与「外围交易中」状态判断
+- Host 行情代理接受 `103.*` 期货标识（不影响 A 股与 `100.*` 全球指数）
+
+### 上手指南
+- 设置 → A股行情 →「外围指标」勾选「纳指期货」即可在悬浮面板右侧显示；默认已勾选
+- 纳指期货是期货主连，不是纳指现货，合约会按月换月；分单资金流向仍只提供 A 股大盘口径，外围不提供
+- 已安装 1.3.0（及更早版本）的用户：只刷新页面不会装上 1.4.0。请先在原配置（profile）里更新到 1.4.0：打开「插件 → 发现」→ 本插件 → 在「版本」里对 `1.4.0` 点「更新」；确认已安装版本为 1.4.0（「插件 → 已安装」→ 本插件 →「当前版本」）后，按需重启 DSH Host，再刷新页面
+- 若通过 `git pull` 本地更新：重启 DSH Host 后再刷新页面；旧 Host 未重启前，纳指期货行情会由浏览器直连东方财富兜底
+
+### 兼容性
+DSH ≥ 0.2.2-rc.3（`engines.dsh`）
 ```
 
 ## Release 说明（v1.3.0）

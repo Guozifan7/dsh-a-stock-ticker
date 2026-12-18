@@ -265,6 +265,17 @@ const OVERSEAS_PAYLOAD = {
   }
 };
 
+/** E-mini Nasdaq-100 current-month continuous futures quote (market 103). */
+const FUTURES_PAYLOAD = {
+  rc: 0,
+  data: {
+    total: 1,
+    diff: [
+      { f1: 2, f2: 27380.0, f3: -1.04, f4: -288.0, f5: 0, f6: '-', f7: 0.64, f8: '-', f9: '-', f12: 'NQ00Y', f13: 103, f14: '\u5c0f\u578b\u7eb3\u6307\u5f53\u6708\u8fde\u7eed', f15: 27547.0, f16: 27371.0, f17: 27531.11, f18: 27668.0, f20: '-', f21: '-' }
+    ]
+  }
+};
+
 /** Whole-market (Shanghai + Shenzhen) minute fund-flow series, last row is 10:20. */
 const MARKET_FLOW_PAYLOAD = {
   rc: 0,
@@ -363,6 +374,13 @@ equal('raw Eastmoney secid accepted', internals.parseTarget('100.DJIA').key, 'us
 equal('bare overseas ticker accepted', internals.parseTarget('DJIA').key, 'usDJIA');
 equal('separated lowercase key accepted', internals.parseTarget('jp.n225').key, 'jpN225');
 equal('mixed-case ticker normalised', internals.parseTarget('KrKs11').secid, '100.KS11');
+const osNq = internals.parseTarget('usNQ00Y');
+equal('Nasdaq futures key', osNq.key, 'usNQ00Y');
+equal('Nasdaq futures secid uses market 103', osNq.secid, '103.NQ00Y');
+equal('Nasdaq futures market', osNq.market, 103);
+equal('Nasdaq futures uses the futures session', osNq.session, 'us_futures');
+equal('raw futures secid accepted', internals.parseTarget('103.NQ00Y').key, 'usNQ00Y');
+equal('bare futures ticker accepted', internals.parseTarget('NQ00Y').key, 'usNQ00Y');
 check('unknown overseas ticker rejected', internals.parseTarget('usFOO') === null);
 equal('bulk parsing mixes A-shares and overseas',
   internals.parseMany('600519 usDJIA\uff0c\u65e5\u7ecf225 N225 100.KS11 bad').targets.map((t) => t.key),
@@ -372,21 +390,29 @@ equal('bulk parsing keeps the invalid list',
 const migratedOverseas = internals.normalizeSettings({ codes: ['usDJIA', '100.djia', 'jpN225', 'bad'] });
 equal('overseas codes are removed from the watch list', migratedOverseas.codes, []);
 equal('1.2.0 overseas watch-list picks move to the right-hand panel',
-  migratedOverseas.overseas, ['usDJIA', 'jpN225']);
-equal('overseas catalogue size', internals.OVERSEAS_INDICES.length, 18);
+  migratedOverseas.overseas, ['usDJIA', 'usNQ00Y', 'jpN225']);
+equal('overseas catalogue size', internals.OVERSEAS_INDICES.length, 19);
 equal('all curated indices have a settings group',
-  internals.OVERSEAS_GROUPS.reduce((sum, group) => sum + group.keys.length, 0), 18);
+  internals.OVERSEAS_GROUPS.reduce((sum, group) => sum + group.keys.length, 0), 19);
 check('settings groups cover every curated index',
   internals.OVERSEAS_GROUPS.every((group) => group.keys.every((key) => internals.OVERSEAS_INDICES.some((item) => item.key === key))));
 
 console.log('\n[settings]');
 const defaults = internals.normalizeSettings(null);
 equal('default codes', defaults.codes, ['sh600519', 'sz000001', 'sz300750', 'sh601398']);
-equal('default overseas selection', defaults.overseas, ['usDJIA', 'usNDX', 'usSPX', 'jpN225', 'krKS11', 'hkHSI']);
+equal('default overseas selection', defaults.overseas, ['usDJIA', 'usNDX', 'usSPX', 'usNQ00Y', 'jpN225', 'krKS11', 'hkHSI']);
 equal('explicit empty overseas selection kept', internals.normalizeSettings({ overseas: [] }).overseas, []);
 equal('overseas selection follows registry order',
-  internals.normalizeSettings({ overseas: ['hkHSI', 'usDJIA', 'jpN225'] }).overseas, ['usDJIA', 'jpN225', 'hkHSI']);
-equal('overseas field rejects A-share codes', internals.normalizeSettings({ overseas: ['sh600519', 'bad', 'jpN225'] }).overseas, ['jpN225']);
+  internals.normalizeSettings({ overseas: ['hkHSI', 'usDJIA', 'jpN225'] }).overseas, ['usDJIA', 'usNQ00Y', 'jpN225', 'hkHSI']);
+equal('revision 1 non-empty selection gains Nasdaq futures once',
+  internals.normalizeSettings({ overseas: ['usDJIA', 'jpN225'] }).overseas, ['usDJIA', 'usNQ00Y', 'jpN225']);
+equal('removing Nasdaq futures after revision 2 is remembered',
+  internals.normalizeSettings({ overseas: ['usDJIA', 'jpN225'], overseasRevision: 2 }).overseas, ['usDJIA', 'jpN225']);
+equal('explicit empty selection stays empty across the revision bump',
+  internals.normalizeSettings({ overseas: [], overseasRevision: 1 }).overseas, []);
+check('normalisation stamps the current overseas revision', defaults.overseasRevision === 2, defaults.overseasRevision);
+equal('overseas field rejects A-share codes',
+  internals.normalizeSettings({ overseas: ['sh600519', 'bad', 'jpN225'], overseasRevision: 2 }).overseas, ['jpN225']);
 equal('default interval', defaults.intervalSec, 5);
 equal('default corner', defaults.corner, 'top-left');
 equal('interval clamped high', internals.normalizeSettings({ intervalSec: 999 }).intervalSec, 60);
@@ -449,6 +475,12 @@ check('overseas dash fields become null', overseasQuotes[0].amount === null && o
 check('overseas quotes are not missing', overseasQuotes.every((quote) => quote.missing === false));
 const missingOverseas = internals.readQuotes(PAYLOAD, [osDow]);
 check('missing overseas quote keeps a friendly fallback name', missingOverseas[0].missing === true && missingOverseas[0].name === '\u9053\u743c\u65af');
+const nasdaqFuturesQuote = internals.readQuotes(FUTURES_PAYLOAD, [osNq])[0];
+equal('Nasdaq futures quote key follows the requested target', nasdaqFuturesQuote.key, 'usNQ00Y');
+equal('Nasdaq futures quote code', nasdaqFuturesQuote.code, 'NQ00Y');
+equal('Nasdaq futures quote price', nasdaqFuturesQuote.price, 27380);
+equal('Nasdaq futures quote pct', nasdaqFuturesQuote.pct, -1.04);
+check('Nasdaq futures quote is matched from market 103 row', nasdaqFuturesQuote.missing === false && nasdaqFuturesQuote.volume === 0);
 
 console.log('\n[market sessions]');
 check('Tokyo and Seoul open at their 10:00', internals.overseasMarketOpen('jp', new Date('2026-12-17T01:00:00Z'))
@@ -463,6 +495,10 @@ check('any market open still uses the A-share clock', internals.anyMarketOpen(['
   && !internals.anyMarketOpen(['sh600519'], new Date('2026-12-17T15:00:00Z')));
 check('mixed watchlist ignores closed venues', !internals.anyMarketOpen(['sh600519', 'usDJIA'], new Date('2026-12-17T01:00:00Z'))
   && internals.anyMarketOpen(['sh600519', 'jpN225'], new Date('2026-12-17T01:00:00Z')));
+check('Nasdaq futures trade outside US cash hours', internals.overseasMarketOpen('us_futures', new Date('2026-12-18T06:00:00Z'))
+  && !internals.overseasMarketOpen('us', new Date('2026-12-18T06:00:00Z')));
+check('any market open sees Nasdaq futures overnight', internals.anyMarketOpen(['usNQ00Y'], new Date('2026-12-18T06:00:00Z')));
+check('Nasdaq futures session still closes on weekends', !internals.overseasMarketOpen('us_futures', new Date('2026-12-19T06:00:00Z')));
 
 console.log('\n[industry boards]');
 const SECTOR_PAYLOAD = {
@@ -702,9 +738,9 @@ check('settings input is a combobox', (() => {
 check('settings renders search tip', settingsText.includes('\u2191\u2193 \u9009\u62e9'), settingsText.slice(0, 400));
 check('settings renders the overseas card', settingsText.includes('\u5916\u56f4\u6307\u6807'), settingsText.slice(0, 900));
 check('settings renders featured overseas indices',
-  ['\u9053\u743c\u65af', '\u7eb3\u65af\u8fbe\u514b', '\u6807\u666e500', '\u65e5\u7ecf225', '\u97e9\u56fdKOSPI', '\u6052\u751f\u6307\u6570']
+  ['\u9053\u743c\u65af', '\u7eb3\u65af\u8fbe\u514b', '\u6807\u666e500', '\u7eb3\u6307\u671f\u8d27', '\u65e5\u7ecf225', '\u97e9\u56fdKOSPI', '\u6052\u751f\u6307\u6570']
     .every((label) => settingsText.includes(label)), settingsText.slice(0, 1200));
-check('all curated overseas toggles rendered', fake.countClass(settingsTree, 'ast-os-chip') === 18, fake.countClass(settingsTree, 'ast-os-chip'));
+check('all curated overseas toggles rendered', fake.countClass(settingsTree, 'ast-os-chip') === 19, fake.countClass(settingsTree, 'ast-os-chip'));
 check('settings copy says overseas picks live in the right-hand panel',
   settingsText.includes('\u60ac\u6d6e\u9762\u677f\u53f3\u4fa7') && settingsText.includes('\u4e0d\u5360\u7528'), settingsText.slice(0, 900));
 
@@ -828,6 +864,17 @@ const overseasColumnEmpty = renderComponent(internals.OverseasColumn, {
   board: { quotes: [], ts: 0, error: null, loading: false }, t: ZN
 });
 check('overseas column empty state', fake.collectText(overseasColumnEmpty).includes('\u672a\u9009\u62e9\u5916\u56f4\u6307\u6807'), fake.collectText(overseasColumnEmpty));
+const overseasFuturesTree = renderComponent(internals.OverseasColumn, {
+  board: { quotes: overseasQuotes.concat([nasdaqFuturesQuote]), ts: Date.now(), error: null, loading: false },
+  t: ZN
+});
+const overseasFuturesText = fake.collectText(overseasFuturesTree);
+check('overseas column includes Nasdaq futures',
+  overseasFuturesText.includes('\u7eb3\u6307\u671f\u8d27') && overseasFuturesText.includes('27380.00') && overseasFuturesText.includes('-1.04%'),
+  overseasFuturesText.slice(0, 600));
+check('friendly futures label replaces the upstream long contract name',
+  !overseasFuturesText.includes('\u5c0f\u578b\u7eb3\u6307\u5f53\u6708\u8fde\u7eed'), overseasFuturesText.slice(0, 400));
+equal('overseas column row count with futures', fake.countClass(overseasFuturesTree, 'ast-os-row'), 4);
 
 const activeOverseasTree = renderComponent(internals.Ticker, {
   store: fakeStore(baseSettings),
@@ -1704,6 +1751,10 @@ async function overseasTest() {
     if (decoded.includes('1.000001') && decoded.includes('0.399001')) {
       return { ok: true, status: 200, json: async () => ({ ok: true, payload: MARKET_QUOTES_PAYLOAD }) };
     }
+    if (/103\.NQ00Y/.test(decoded)) {
+      const diff = OVERSEAS_PAYLOAD.data.diff.concat(FUTURES_PAYLOAD.data.diff);
+      return { ok: true, status: 200, json: async () => ({ ok: true, payload: { rc: 0, data: { total: diff.length, diff } } }) };
+    }
     if (/100\.[A-Z0-9]/.test(decoded)) {
       return { ok: true, status: 200, json: async () => ({ ok: true, payload: OVERSEAS_PAYLOAD }) };
     }
@@ -1711,7 +1762,7 @@ async function overseasTest() {
   };
 
   const settings = local.createSettingsStore();
-  settings.set({ enabled: true, codes: ['600519'], overseas: ['usDJIA', 'jpN225', 'krKS11'] });
+  settings.set({ enabled: true, codes: ['600519'], overseas: ['usDJIA', 'usNQ00Y', 'jpN225', 'krKS11'] });
   const preview = local.createPreviewStore();
   const feed = local.createQuoteFeed(settings, preview);
   const props = {
@@ -1733,8 +1784,9 @@ async function overseasTest() {
   check('hover requests today\'s whole-market flow', requests.some((url) => String(url).includes('stockTicker/flow')), requests.slice(0, 12));
   check('hover requests both benchmark indices for turnover', requests.some((url) => decodeURIComponent(String(url)).includes('1.000001')
     && decodeURIComponent(String(url)).includes('0.399001')), requests.slice(0, 12));
-  check('hover requests the selected overseas indices', requests.some((url) => decodeURIComponent(String(url)).includes('stockTicker/quotes')
-    && decodeURIComponent(String(url)).includes('100.DJIA') && decodeURIComponent(String(url)).includes('100.N225')), requests.slice(0, 12));
+  check('hover requests the selected overseas indices and futures', requests.some((url) => decodeURIComponent(String(url)).includes('stockTicker/quotes')
+    && decodeURIComponent(String(url)).includes('100.DJIA') && decodeURIComponent(String(url)).includes('100.N225')
+    && decodeURIComponent(String(url)).includes('103.NQ00Y')), requests.slice(0, 12));
   const side = localMini.byClass(tree, 'ast-side');
   equal('right-hand side column exists', side.length, 1);
   const sideText = side.length === 1 ? localMini.textOf(side[0]) : '';
@@ -1752,10 +1804,12 @@ async function overseasTest() {
   const marketPanel = localMini.byClass(tree, 'ast-market-panel');
   equal('whole-market summary is its own top block', marketPanel.length, 1);
   const osRows = localMini.byClass(tree, 'ast-os-row');
-  equal('three selected overseas rows render in the side column', osRows.length, 3);
+  equal('four selected overseas rows render in the side column', osRows.length, 4);
   check('overseas rows use live names and prices',
     ['\u9053\u743c\u65af', '\u65e5\u7ecf225', '\u97e9\u56fdKOSPI'].every((name) => sideText.includes(name)) && sideText.includes('47916.42') && sideText.includes('+0.43%'),
     sideText.slice(0, 500));
+  check('Nasdaq futures row uses live market 103 data', sideText.includes('\u7eb3\u6307\u671f\u8d27')
+    && sideText.includes('27380.00') && sideText.includes('-1.04%'), sideText.slice(0, 700));
   check('overseas rows show today volume', sideText.includes('\u6210\u4ea4\u91cf 7.35\u4ebf') && sideText.includes('\u6210\u4ea4\u91cf --'), sideText.slice(0, 600));
   check('overseas block states order-flow data unavailable', sideText.includes('\u5916\u56f4\u6307\u6570\u6682\u4e0d\u63d0\u4f9b\u6563\u6237/\u673a\u6784\u5206\u5355\u8d44\u91d1\u6570\u636e'), sideText.slice(800, 1400));
   const sectorRows = localMini.byClass(tree, 'ast-sector');

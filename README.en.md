@@ -17,7 +17,7 @@
   - Pulsing green dot while the market is live, red dot on request failure. Turning it off hides the pill and stops all background requests.
 - **Hover panel**
   - Left column: every field of every monitored quote — last, change, change %, open, high, low, previous close, volume, amount, amplitude, turnover.
-  - Right column, top to bottom: **A-share market** (today's Shanghai + Shenzhen volume / amount and real-time fund flow), **Overseas indices** (18 curated indices you can toggle), **industry indices** (Eastmoney industry boards, top 10 gainers and losers with a magnitude bar).
+  - Right column, top to bottom: **A-share market** (today's Shanghai + Shenzhen volume / amount and real-time fund flow), **Overseas indices** (19 curated indices / futures you can toggle, including Nasdaq futures), **industry indices** (Eastmoney industry boards, top 10 gainers and losers with a magnitude bar).
   - A 7px hover buffer keeps the panel open while the pointer crosses from pill to panel; clicking the pill pins it (`Esc` closes).
 
 ![Hover panel](docs/panel.png)
@@ -38,9 +38,9 @@
   - Real-time fund flow: main net inflow, super-large · institutions, large · big players, medium, small · retail (today's cumulative net amounts, red positive / green negative); refreshed every 10 s while the panel is open.
   - This is one whole-market summary at the top of the right-hand column, not a per-industry or per-stock figure; industry indices and monitored rows stay as compact as before.
 - **Overseas indices (right-hand column, above industry boards)**
-  - 18 built-in indices: Dow Jones, Nasdaq, S&P 500 and Nasdaq 100 (US); Nikkei 225 (Japan); KOSPI (Korea); Hang Seng (Hong Kong); TAIEX (Taiwan); plus major indices in the UK, Germany, France, Australia, India, Singapore, Malaysia, Thailand, New Zealand and Canada.
-  - Tick indices in Settings → A-Share Quotes → **Overseas indices** to choose what appears in the right-hand block. They are not added to the watch list and never rotate in the ticker reel. Defaults: Dow, Nasdaq, S&P 500, Nikkei 225, KOSPI and Hang Seng.
-  - Each row shows last price, change % and today's volume (amount too when supplied). Eastmoney does not provide per-order (retail / institution) fund-flow data for overseas indices.
+  - 19 built-in indices / futures: Dow Jones, Nasdaq, S&P 500 and Nasdaq 100 (US); **Nasdaq futures** (CME E-mini Nasdaq-100 front-month continuous, `103.NQ00Y`); Nikkei 225 (Japan); KOSPI (Korea); Hang Seng (Hong Kong); TAIEX (Taiwan); plus major indices in the UK, Germany, France, Australia, India, Singapore, Malaysia, Thailand, New Zealand and Canada.
+  - Tick indices in Settings → A-Share Quotes → **Overseas indices** to choose what appears in the right-hand block. They are not added to the watch list and never rotate in the ticker reel. Defaults: Dow, Nasdaq, S&P 500, Nasdaq futures, Nikkei 225, KOSPI and Hang Seng.
+  - Each row shows last price, change % and today's volume (amount too when supplied; futures show `--` when no volume is returned). Eastmoney does not provide per-order (retail / institution) fund-flow data for overseas indices.
   - Venue sessions are only used for status: while A-shares are closed and a selected overseas venue is open the header shows "Overseas open"; the reel still drops to 60 s outside A-share hours.
 - **Settings page (Settings → A-Share Quotes)**
   - Show/hide switch, watch-list editing, overseas block toggles, refresh rate (2–60 s), rotation interval (1–15 s), docked corner, live status and a manual refresh.
@@ -108,7 +108,7 @@ Afterwards open **Settings → A-Share Quotes** to configure it; refresh the pag
 | Monitored A-share quotes | `push2.eastmoney.com/api/qt/ulist.np/get` | configured (default 5 s) during A-share sessions; 60 s when A-shares are closed; paused while the tab is hidden |
 | Whole-market turnover | `push2.eastmoney.com/api/qt/ulist.np/get` (Shanghai Composite `1.000001` + Shenzhen Component `0.399001`) | every 10 s while the panel is open |
 | Whole-market fund flow | `push2.eastmoney.com/api/qt/stock/fflow/kline/get?klt=1&secid=1.000001&secid2=0.399001` (combined Shanghai + Shenzhen minute series) | every 10 s while the panel is open |
-| Overseas indices | `push2.eastmoney.com/api/qt/ulist.np/get` (`secid=100.DJIA` etc.) | every 10 s while the panel is open |
+| Overseas indices / futures | `push2.eastmoney.com/api/qt/ulist.np/get` (`secid=100.DJIA` etc.; Nasdaq futures `103.NQ00Y`) | every 10 s while the panel is open |
 | Industry boards | `push2.eastmoney.com/api/qt/clist/get?fs=m:90+t:2` | every 15 s while the panel is open |
 | Intraday candles | `push2his.eastmoney.com/api/qt/stock/kline/get?klt=1` | every 15 s while a chart is open |
 | Day / week / month candles | `push2his.eastmoney.com/api/qt/stock/kline/get?klt=101/102/103` | every 60 s while a chart is open |
@@ -144,14 +144,14 @@ dsh-a-stock-ticker/
 node scripts/build-symbols.mjs
 
 # local test suite (ships a tiny React runtime; covers parsing, polling, rendering, row switching, charts)
-node test/harness.mjs      # 373 checks
+node test/harness.mjs      # 395 checks
 ```
 
 Editing `client.js` only needs a page refresh; editing `index.js` (the Host half) needs a DSH restart.
 
 ## Known limitations
 
-- A-shares cover SH/SZ/BJ stocks, indices and ETFs. The 18 curated overseas indices appear only in the hover panel's right-hand block (not the watch list or ticker reel); Eastmoney does not publish per-order retail / institution fund-flow data for them.
+- A-shares cover SH/SZ/BJ stocks, indices and ETFs. The 19 curated overseas indices / futures appear only in the hover panel's right-hand block (not the watch list or ticker reel); Eastmoney does not publish per-order retail / institution fund-flow data for them. Nasdaq futures are the CME E-mini Nasdaq-100 front-month continuous contract (Eastmoney market `103`), not the spot index; the contract rolls monthly.
 - Whole-market fund flow is the combined Shanghai Composite + Shenzhen Component series (Shanghai + Shenzhen only, Beijing excluded). Order-size buckets are Eastmoney's classification, not investment advice.
 - The title-bar dock offsets (left 158px / right 152px) are tuned for the DSH desktop window layout; switch corners in settings or adjust the `.ast-layer[data-corner=...]` values if another locale or theme overlaps them.
 - The intraday chart is drawn from minute closes; a sealed limit session renders as a flat line tagged "flat", which is the real quote rather than a rendering error.

@@ -1,8 +1,8 @@
 {
   "name": "dsh-a-stock-ticker",
-  "version": "1.3.0",
+  "version": "1.4.0",
   "type": "module",
-  "description": "Real-time A-share quote ticker for the DeepSeek Harness Web UI: a compact rotating quote pill, a hover panel with every quote, whole-market turnover and fund-flow breakdown, overseas indices and industry boards, Tonghuashun-style intraday charts, and day/week/month candlesticks.",
+  "description": "Real-time A-share quote ticker for the DeepSeek Harness Web UI: a compact rotating quote pill, a hover panel with every quote, whole-market turnover and fund-flow breakdown, overseas indices and futures (including Nasdaq futures), and industry boards, Tonghuashun-style intraday charts, and day/week/month candlesticks.",
   "license": "MIT",
   "author": "Guozifan7",
   "icon": "./icon.svg",
